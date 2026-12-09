@@ -80,7 +80,7 @@ function AgendaCard({ items }) {
   const count = (t) => ofDay.filter((i) => t === "todos" || i.type === t).length;
   return (
     <Panel title="Agenda" actions={<CircleButton label="Abrir calendário" to="/calendario"><EventNoteRounded /></CircleButton>} sx={{ height: "100%" }}>
-      <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+      <Stack direction="row" spacing={1.5} sx={{ mt: 1.5 }}>
         <Pill active={day === "hoje"} onClick={() => setDay("hoje")}>
           Hoje
         </Pill>
@@ -110,7 +110,7 @@ function AgendaCard({ items }) {
           </MenuItem>
         ))}
       </Menu>
-      <Stack spacing={1.25} sx={{ mt: 2 }}>
+      <Stack spacing={1.5} sx={{ mt: 2 }}>
         {list.length === 0 && (
           <Box sx={{ borderRadius: "17px", bgcolor: "background.default", p: 3, textAlign: "center" }}>
             <Typography color="text.secondary">Nada pendente para {day === "hoje" ? "hoje" : "amanhã"}.</Typography>
@@ -356,7 +356,7 @@ function StockAlertsCard({ stock }) {
   ];
   return (
     <Panel title="Alertas de estoque" actions={<CircleButton label="Estoque" to="/estoque?alerta=minimo"><TuneRounded /></CircleButton>}>
-      <Stack spacing={1.25} sx={{ mt: 1 }}>
+      <Stack spacing={1.5} sx={{ mt: 1 }}>
         {items.length === 0 && <Typography color="text.secondary">Nada abaixo do mínimo nem perto de vencer.</Typography>}
         {items.slice(0, 5).map((it, i) => (
           <Box key={it.key} sx={{ border: 1, borderColor: "divider", borderRadius: "17px", p: 2 }}>
@@ -407,7 +407,7 @@ export function Dashboard() {
     <>
       <Stack direction={{ xs: "column", lg: "row" }} sx={{ mb: 2.5, gap: 2, justifyContent: "space-between", alignItems: { lg: "center" } }}>
         {finance && (
-          <Stack direction="row" spacing={1} sx={{ overflowX: "auto", pb: 0.5, minWidth: 0 }}>
+          <Stack direction="row" spacing={1.5} sx={{ overflowX: "auto", pb: 0.5, minWidth: 0 }}>
             {PERIODS.map(([k, label]) => (
               <Pill key={k} active={preset === k} onClick={() => setPreset(k)}>
                 {label}

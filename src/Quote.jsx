@@ -327,7 +327,7 @@ function ShoppingList({ list, setList }) {
         )
       }
     >
-      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, mb: 2 }}>
+      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, mb: 2 }}>
         <Button variant="outlined" startIcon={<PlaylistAddRounded />} onClick={fromStock}>
           Itens abaixo do mínimo
         </Button>
@@ -343,9 +343,9 @@ function ShoppingList({ list, setList }) {
           Monte a lista pelo estoque, cole do WhatsApp (um item por linha, ex.: “10 kg picanha”) ou adicione à mão.
         </Typography>
       ) : (
-        <Stack spacing={1}>
+        <Stack spacing={1.5}>
           {list.map((x) => (
-            <Stack key={x.key} direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <Stack key={x.key} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
               <TextField size="small" placeholder="Produto" value={x.text} onChange={(e) => set(x.key, { text: e.target.value, productId: undefined })} sx={{ flex: 3 }} />
               <TextField size="small" placeholder="Qtd." value={x.qty} onChange={(e) => set(x.key, { qty: e.target.value })} sx={{ width: 84, flexShrink: 0 }} slotProps={{ htmlInput: { inputMode: "decimal" } }} />
               <TextField select size="small" value={x.unit ?? "un"} onChange={(e) => set(x.key, { unit: e.target.value })} sx={{ width: 104, flexShrink: 0 }} slotProps={{ htmlInput: { "aria-label": "Unidade" } }}>

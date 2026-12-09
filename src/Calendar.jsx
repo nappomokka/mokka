@@ -143,7 +143,7 @@ function ReminderDialog({ initial, date, onClose, onDone }) {
               </>
             )}
           </Box>
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1.5}>
             <Button onClick={onClose}>Fechar</Button>
             <SubmitButton loading={pending}>Salvar</SubmitButton>
           </Stack>
@@ -224,7 +224,7 @@ export function Calendar() {
       />
       <Card sx={{ p: { xs: 1.5, sm: 2 }, mb: 2 }}>
         <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "center" }, justifyContent: "space-between" }}>
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
             <IconButton aria-label="Anterior" onClick={() => move(-1)}>
               <ChevronLeftRounded />
             </IconButton>

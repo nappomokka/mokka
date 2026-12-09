@@ -262,7 +262,7 @@ function PreferencesSection({ initial, readOnly, onSaved }) {
       footer={!readOnly && <Button variant="contained" disabled={pending} onClick={save}>Salvar preferências</Button>}
     >
       <Stack spacing={2}>
-        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5 }}>
           {REMIND_OPTIONS.map(([d, label]) => {
             const on = days.includes(d);
             return (
@@ -351,7 +351,7 @@ function DemoSection() {
         ) : (
           <Alert severity="info">Leva alguns segundos. Você também entra nela como proprietário e alterna pelo menu do perfil.</Alert>
         )}
-        <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
+        <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
           {data.logins.map((l) => (
             <Stack key={l.email} direction="row" spacing={1.5} sx={{ alignItems: "center", p: 1.5, borderRadius: 4, bgcolor: "action.hover" }}>
               <Avatar sx={{ width: 36, height: 36, fontSize: 14, bgcolor: "secondary.main" }}>{initials(l.name)}</Avatar>
@@ -702,7 +702,7 @@ export function MembersPage() {
                       {ROLE_LABELS[inv.role]} · {inv.expired ? "expirou em" : "vale até"} {formatDate(inv.expires_at)}
                     </Typography>
                   </Box>
-                  <Stack direction="row" spacing={1}>
+                  <Stack direction="row" spacing={1.5}>
                     <Button size="small" variant="outlined" onClick={() => setDialog({ key: Date.now(), preset: { email: inv.email, role: inv.role } })}>
                       Reenviar
                     </Button>
@@ -847,7 +847,7 @@ function CategoryRow({ row, child, canEdit, onEdit, onChanged }) {
     setPending(false);
   }
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: "center", px: 2, py: 1.25, pl: child ? 5 : 2, opacity: row.isActive ? 1 : 0.55 }}>
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", px: 2, py: 1.25, pl: child ? 5 : 2, opacity: row.isActive ? 1 : 0.55 }}>
       {child && <SubdirectoryArrowRightRounded fontSize="small" sx={{ color: "text.disabled" }} />}
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography sx={{ fontWeight: child ? 400 : 600 }}>{row.name}</Typography>
@@ -905,7 +905,7 @@ export function CategoriesPage() {
         <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
           {KIND_HELP[kind]}
         </Typography>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flexShrink: 0 }}>
           <FormControlLabel control={<Switch checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />} label="Mostrar inativas" />
           {canEdit && (
             <Button variant="contained" startIcon={<AddRounded />} onClick={() => setDialog({ editing: null, key: Date.now() })}>

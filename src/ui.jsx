@@ -90,7 +90,7 @@ export function PageHeader({ title, subtitle, actions }) {
             </Typography>
           )}
         </Box>
-        {actions && <Stack direction="row" sx={{ flexShrink: 0, flexWrap: "wrap", gap: 1 }}>{actions}</Stack>}
+        {actions && <Stack direction="row" sx={{ flexShrink: 0, flexWrap: "wrap", gap: 1.5 }}>{actions}</Stack>}
       </Stack>
     </Box>
   );
@@ -134,7 +134,7 @@ export function FormSection({ title, description, children, footer }) {
         </Typography>
       )}
       <Box sx={{ mt: 2.5 }}>{children}</Box>
-      {footer && <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end", gap: 1, flexWrap: "wrap" }}>{footer}</Box>}
+      {footer && <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end", gap: 1.5, flexWrap: "wrap" }}>{footer}</Box>}
     </Card>
   );
 }
@@ -291,7 +291,7 @@ export function ImageUpload({ src, fallback, label, uploadPath, removePath, onDo
       </Avatar>
       <Stack spacing={0.5}>
         <Typography variant="subtitle2">{label}</Typography>
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1.5}>
           <Button size="small" variant="outlined" startIcon={<PhotoCameraRounded />} disabled={disabled || pending} onClick={() => input.current?.click()}>
             {src ? "Trocar" : "Enviar"}
           </Button>
@@ -861,14 +861,14 @@ export function Attachments({ entity, entityId, items, onChange, canEdit }) {
     }
   }
   return (
-    <Stack spacing={1}>
+    <Stack spacing={1.5}>
       {items.length === 0 && (
         <Typography variant="body2" color="text.secondary">
           Nenhum documento anexado.
         </Typography>
       )}
       {items.map((a) => (
-        <Stack key={a.id} direction="row" spacing={1} sx={{ alignItems: "center" }}>
+        <Stack key={a.id} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
           <AttachFileRounded fontSize="small" sx={{ color: "text.secondary" }} />
           <Typography component="a" href={a.url} target="_blank" rel="noopener" sx={{ flex: 1, minWidth: 0, color: "primary.main", fontWeight: 600 }} noWrap>
             {a.name}

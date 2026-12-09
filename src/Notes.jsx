@@ -102,7 +102,7 @@ export function NotesPanel({ entity, id, title = "Comentários", hideSpecial = f
           </Typography>
         )}
         {data?.comments?.map((c) => (
-          <Stack key={c.id} direction="row" spacing={1.25} sx={{ alignItems: "flex-start" }}>
+          <Stack key={c.id} direction="row" spacing={1.5} sx={{ alignItems: "flex-start" }}>
             <Avatar src={c.image ?? undefined} sx={{ width: 32, height: 32, fontSize: 13, bgcolor: "secondary.main" }}>
               {initials(c.name)}
             </Avatar>

@@ -153,9 +153,9 @@ export function Labels() {
                 onChange={(e) => setQ(e.target.value)}
                 slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> } }}
               />
-              <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}>
+              <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1.5 }}>
                 <FormControlLabel control={<Switch checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} />} label="Só sem código" />
-                <Stack direction="row" spacing={1}>
+                <Stack direction="row" spacing={1.5}>
                   <Button size="small" onClick={() => setSelected((s) => ({ ...s, ...Object.fromEntries(shown.map((p) => [p.id, s[p.id] || 1])) }))}>
                     Marcar todos
                   </Button>

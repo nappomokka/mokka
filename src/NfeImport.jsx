@@ -205,7 +205,7 @@ function NoteCard({ entry, onRemove }) {
   const totalNote = Number(note.total) || note.items.reduce((a, i) => a + Number(i.vProd || 0), 0);
   return (
     <Card sx={{ p: { xs: 2.25, md: 3 } }}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ justifyContent: "space-between", alignItems: { sm: "flex-start" } }}>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ justifyContent: "space-between", alignItems: { sm: "flex-start" } }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="h3">
             NF {note.number}

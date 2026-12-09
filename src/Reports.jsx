@@ -109,7 +109,7 @@ function DreTab({ today, companyName }) {
             <FormControlLabel control={<Switch checked={compare} onChange={(e) => setCompare(e.target.checked)} />} label="Comparar com o período anterior" />
           </Stack>
           {data && (
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1.5}>
               <Button size="small" variant="outlined" startIcon={<DownloadRounded />} onClick={exportCsv}>
                 CSV
               </Button>
@@ -290,7 +290,7 @@ function ReportView() {
         subtitle={def.noPeriod ? `Posição em ${formatDate(me.today)}` : `${formatDate(period.from)} a ${formatDate(period.to)}`}
         actions={
           data && (
-            <Box className="no-print" sx={{ display: "flex", gap: 1 }}>
+            <Box className="no-print" sx={{ display: "flex", gap: 1.5 }}>
               <Button
                 variant="outlined"
                 startIcon={<DownloadRounded />}

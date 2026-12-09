@@ -353,7 +353,7 @@ function ProductForm({ initial }) {
           <Stack spacing={1.5}>
             {errors.barcodes && <Alert severity="error">{errors.barcodes}</Alert>}
             {v.barcodes.map((b, i) => (
-              <Stack key={i} direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { sm: "center" } }}>
+              <Stack key={i} direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "center" } }}>
                 <TextField
                   size="small"
                   label="Código"
@@ -373,7 +373,7 @@ function ProductForm({ initial }) {
                 </IconButton>
               </Stack>
             ))}
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1.5}>
               <Button size="small" variant="outlined" startIcon={<AddRounded />} onClick={() => setV((x) => ({ ...x, barcodes: [...x.barcodes, { code: "", factor: "1", label: "" }] }))}>
                 Adicionar código
               </Button>
@@ -396,7 +396,7 @@ function ProductForm({ initial }) {
         >
           <Stack spacing={1.5}>
             {v.suppliers.map((s, i) => (
-              <Stack key={i} direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { sm: "center" } }}>
+              <Stack key={i} direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "center" } }}>
                 <TextField
                   select
                   size="small"

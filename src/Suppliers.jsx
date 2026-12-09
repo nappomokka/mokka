@@ -230,7 +230,7 @@ function DayPicker({ label, value, onChange }) {
       <Typography variant="subtitle2" sx={{ mb: 1 }}>
         {label}
       </Typography>
-      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5 }}>
         {WEEKDAYS.map((d, i) => {
           const on = value.includes(i);
           return (
@@ -370,7 +370,7 @@ function SupplierForm({ initial }) {
               <Typography variant="subtitle2" sx={{ mb: 1 }}>
                 Formas aceitas
               </Typography>
-              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5 }}>
                 {Object.entries(PAYMENT_METHODS).map(([k, label]) => {
                   const on = v.paymentMethods.includes(k);
                   return (
@@ -564,7 +564,7 @@ function SupplierDetail() {
             )}
           </Section>
           {canEdit && (
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1.5}>
               {s.status === "ativo" && (
                 <>
                   <Button color="inherit" onClick={() => changeStatus("inativo")}>

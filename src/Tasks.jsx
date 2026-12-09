@@ -300,7 +300,7 @@ function TaskDetail() {
         </Section>
         <NotesPanel entity="task" id={id} title="Conversa" hideSpecial />
         {t.canEdit && (
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1.5}>
             {open && (
               <Button color="inherit" onClick={() => setConfirm("cancel")}>
                 Cancelar tarefa

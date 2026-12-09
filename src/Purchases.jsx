@@ -283,7 +283,7 @@ function PurchaseForm({ initial }) {
               return (
                 <Box key={i.key}>
                   {idx > 0 && <Divider sx={{ mb: 1.5 }} />}
-                  <Stack direction={{ xs: "column", md: "row" }} spacing={1} sx={{ alignItems: { md: "center" } }}>
+                  <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ alignItems: { md: "center" } }}>
                     <ProductPicker size="small" products={products} value={i.productId} onChange={(id) => chooseProduct(i.key, id)} sx={{ flex: 2, minWidth: 0, width: "100%" }} />
                     <QtyField size="small" label="Qtd." value={i.qty} onChange={(q) => setItem(i.key, { qty: q })} sx={{ flex: 1 }} />
                     <TextField
@@ -315,7 +315,7 @@ function PurchaseForm({ initial }) {
                 </Box>
               );
             })}
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1.5}>
               <Button size="small" variant="outlined" startIcon={<AddRounded />} onClick={() => setItems((l) => [...l, { key: newKey(), productId: "", qty: "", factor: 1, unitLabel: "", unitPrice: "" }])}>
                 Adicionar produto
               </Button>
@@ -367,7 +367,7 @@ function PurchaseForm({ initial }) {
             </Stack>
           </Card>
         </FormSection>
-        <Stack direction={{ xs: "column-reverse", sm: "row" }} spacing={1} sx={{ justifyContent: "flex-end" }}>
+        <Stack direction={{ xs: "column-reverse", sm: "row" }} spacing={1.5} sx={{ justifyContent: "flex-end" }}>
           <Button onClick={() => navigate(-1)}>Cancelar</Button>
           <Button variant="outlined" disabled={pending} onClick={() => save(false)}>
             Salvar rascunho

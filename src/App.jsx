@@ -200,7 +200,7 @@ const isActive = (pathname, href) => pathname === href || pathname.startsWith(`$
 
 function NavList({ items, pathname, onNavigate }) {
   return (
-    <List component="nav" aria-label="Menu" sx={{ px: 1.5, display: "grid", gap: 1 }}>
+    <List component="nav" aria-label="Menu" sx={{ px: 1.5, display: "grid", gap: 1.5 }}>
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
@@ -250,7 +250,7 @@ function Wordmark({ compact }) {
 
 function TopPills({ items, pathname }) {
   return (
-    <Stack direction="row" component="nav" aria-label="Atalhos" spacing={1} sx={{ display: { xs: "none", lg: "flex" } }}>
+    <Stack direction="row" component="nav" aria-label="Atalhos" spacing={1.5} sx={{ display: { xs: "none", lg: "flex" } }}>
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
@@ -276,7 +276,7 @@ function Rail({ items, pathname }) {
       component="nav"
       aria-label="Menu principal"
       className="no-print"
-      spacing={1.25}
+      spacing={1.5}
       sx={{ display: { xs: "none", md: "flex" }, position: "sticky", top: 112, mt: 2, alignSelf: "flex-start", width: RAIL, flexShrink: 0, alignItems: "center", pt: 0.5 }}
     >
       {items.map((item) => {
@@ -359,7 +359,7 @@ function AppShell({ children }) {
         className="no-print"
         sx={{ position: "sticky", top: 0, zIndex: (t) => t.zIndex.appBar, bgcolor: "background.default", pt: "env(safe-area-inset-top)" }}
       >
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", height: { xs: 68, md: 96 }, px: { xs: 2, sm: 3, md: 4 } }}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", height: { xs: 68, md: 96 }, px: { xs: 2, sm: 3, md: 4 } }}>
           <Box sx={{ flex: 1, minWidth: 0, display: "flex" }}>
             <Box sx={{ display: { xs: "flex", md: "none" }, minWidth: 0 }}>
               <Wordmark compact />
@@ -369,15 +369,15 @@ function AppShell({ children }) {
             </Box>
           </Box>
           <TopPills items={topItems} pathname={pathname} />
-          <Stack direction="row" spacing={1} sx={{ flex: { xs: "0 0 auto", md: 1 }, justifyContent: "flex-end", alignItems: "center" }}>
+          <Stack direction="row" spacing={1.5} sx={{ flex: { xs: "0 0 auto", md: 1 }, justifyContent: "flex-end", alignItems: "center" }}>
             <Tooltip title="Buscar (Ctrl K)">
-              <IconButton aria-label="Buscar" onClick={() => setSearchOpen(true)} sx={{ ...roundIcon, width: { xs: 38, md: 50 }, height: { xs: 38, md: 50 } }}>
+              <IconButton aria-label="Buscar" onClick={() => setSearchOpen(true)} sx={{ ...roundIcon, width: { xs: 36, md: 50 }, height: { xs: 36, md: 50 } }}>
                 <SearchRounded />
               </IconButton>
             </Tooltip>
             {can(role, "assistente") && (
               <Tooltip title="Assistente de IA">
-                <IconButton aria-label="Assistente de IA" onClick={() => setAssistantOpen(true)} sx={{ ...roundIcon, width: { xs: 38, md: 50 }, height: { xs: 38, md: 50 } }}>
+                <IconButton aria-label="Assistente de IA" onClick={() => setAssistantOpen(true)} sx={{ ...roundIcon, width: { xs: 36, md: 50 }, height: { xs: 36, md: 50 } }}>
                   <SmartToyOutlined />
                 </IconButton>
               </Tooltip>
@@ -408,7 +408,7 @@ function AppShell({ children }) {
         sx={{ display: { xs: "block", md: "none" }, position: "fixed", left: 12, right: 12, bottom: "calc(12px + env(safe-area-inset-bottom))", zIndex: (t) => t.zIndex.appBar }}
       >
         <Paper sx={{ borderRadius: "26px", border: 1, borderColor: "divider", boxShadow: "0 10px 30px rgba(15,30,40,.12)", overflow: "hidden", p: 0.75 }}>
-          <BottomNavigation showLabels value={bottomValue} sx={{ height: 62, bgcolor: "transparent", gap: 1 }}>
+          <BottomNavigation showLabels value={bottomValue} sx={{ height: 62, bgcolor: "transparent", gap: 1.5 }}>
             {[...bottomItems, { key: "mais", label: "Mais" }].map((item) => {
               const active = bottomValue === item.key;
               const common = {
@@ -417,12 +417,13 @@ function AppShell({ children }) {
                 icon: item.key === "mais" ? <MenuRounded /> : ICONS[item.key],
                 sx: {
                   minWidth: 0,
+                  px: 0.25,
                   borderRadius: "20px",
                   color: active ? "primary.contrastText" : "text.secondary",
                   bgcolor: active ? "primary.main" : "transparent",
                   "&.Mui-selected": { color: "primary.contrastText" },
-                  "& .MuiBottomNavigationAction-label": { fontSize: 11.5, mt: 0.25, fontWeight: 500 },
-                  "& .MuiBottomNavigationAction-label.Mui-selected": { fontSize: 11.5 },
+                  "& .MuiBottomNavigationAction-label": { fontSize: 11, mt: 0.25, fontWeight: 500 },
+                  "& .MuiBottomNavigationAction-label.Mui-selected": { fontSize: 11 },
                 },
               };
               return item.key === "mais" ? (
@@ -492,7 +493,7 @@ function QuickCreate({ role }) {
         <IconButton
           aria-label="Criar"
           onClick={(e) => setAnchor(e.currentTarget)}
-          sx={{ width: { xs: 38, md: 50 }, height: { xs: 38, md: 50 }, bgcolor: "primary.main", color: "primary.contrastText", "&:hover": { bgcolor: "primary.light" } }}
+          sx={{ width: { xs: 36, md: 50 }, height: { xs: 36, md: 50 }, bgcolor: "primary.main", color: "primary.contrastText", "&:hover": { bgcolor: "primary.light" } }}
         >
           <AddRounded />
         </IconButton>
@@ -523,7 +524,7 @@ function NotificationsButton() {
         <IconButton
           aria-label={`Notificações${unread ? `, ${unread} não lidas` : ""}`}
           onClick={(e) => setAnchor(e.currentTarget)}
-          sx={{ ...roundIcon, width: { xs: 38, md: 50 }, height: { xs: 38, md: 50 } }}
+          sx={{ ...roundIcon, width: { xs: 36, md: 50 }, height: { xs: 36, md: 50 } }}
         >
           <Badge variant="dot" invisible={!unread} color="error" overlap="circular" sx={{ "& .MuiBadge-dot": { width: 9, height: 9, borderRadius: "50%", border: "2px solid var(--mui-palette-background-paper)" } }}>
             <NotificationsNoneRounded />
@@ -591,7 +592,7 @@ function UserMenu() {
   return (
     <>
       <ButtonBase aria-label="Menu do perfil" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: "18px", gap: 1.25, pl: 0.5, pr: { xs: 0.5, xl: 1 }, py: 0.5, textAlign: "left" }}>
-        <Avatar src={user.image ?? undefined} sx={{ width: { xs: 38, md: 50 }, height: { xs: 38, md: 50 }, fontSize: 17, bgcolor: "secondary.main" }}>
+        <Avatar src={user.image ?? undefined} sx={{ width: { xs: 36, md: 50 }, height: { xs: 36, md: 50 }, fontSize: 17, bgcolor: "secondary.main" }}>
           {initials(user.name)}
         </Avatar>
         <Box sx={{ display: { xs: "none", xl: "block" }, minWidth: 0 }}>

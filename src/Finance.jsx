@@ -419,7 +419,7 @@ function EntryForm({ initial }) {
           </FormSection>
         )}
         {editing && (
-          <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+          <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
             <Button onClick={() => navigate(-1)}>Cancelar</Button>
             <SubmitButton loading={pending}>Salvar alterações</SubmitButton>
           </Stack>
@@ -649,7 +649,7 @@ function EntryDetail() {
           ) : (
             <Stack divider={<Divider />}>
               {data.settlements.map((s) => (
-                <Stack key={s.id} direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ py: 1.25, alignItems: { sm: "center" }, opacity: s.reversed_at ? 0.6 : 1 }}>
+                <Stack key={s.id} direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ py: 1.25, alignItems: { sm: "center" }, opacity: s.reversed_at ? 0.6 : 1 }}>
                   <Box sx={{ flex: 1 }}>
                     <Typography sx={{ fontWeight: 600, textDecoration: s.reversed_at ? "line-through" : undefined }}>
                       {formatDate(s.paid_at)} · {formatMoney(s.amount)}

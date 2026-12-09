@@ -121,7 +121,7 @@ export function AssistantDrawer({ open, onClose }) {
   return (
     <Drawer anchor="right" open={open} onClose={onClose} slotProps={{ paper: { sx: { width: { xs: "100%", sm: 480 }, borderTopLeftRadius: { sm: 20 }, borderBottomLeftRadius: { sm: 20 } } } }}>
       <Stack sx={{ height: "100%" }}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", px: 2, pt: "calc(12px + env(safe-area-inset-top))", pb: 1.5, borderBottom: 1, borderColor: "divider" }}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", px: 2, pt: "calc(12px + env(safe-area-inset-top))", pb: 1.5, borderBottom: 1, borderColor: "divider" }}>
           <Avatar sx={{ bgcolor: "primary.main", width: 38, height: 38 }}>
             <SmartToyOutlined fontSize="small" />
           </Avatar>
@@ -152,7 +152,7 @@ export function AssistantDrawer({ open, onClose }) {
           {messages.length === 0 && (
             <Stack spacing={1.5}>
               <Typography color="text.secondary">Respondo com os números reais do sistema, dentro do que a sua função pode ver. Experimente:</Typography>
-              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5 }}>
                 {suggestions(me.role).map((s) => (
                   <Chip key={s} label={s} variant="outlined" onClick={() => ask(s)} disabled={status && !status.configured} />
                 ))}
@@ -189,7 +189,7 @@ export function AssistantDrawer({ open, onClose }) {
           }}
           sx={{ p: 1.5, pb: "calc(12px + env(safe-area-inset-bottom))", borderTop: 1, borderColor: "divider" }}
         >
-          <Stack direction="row" spacing={1} sx={{ alignItems: "flex-end" }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-end" }}>
             <TextField
               placeholder="Pergunte algo…"
               value={text}
