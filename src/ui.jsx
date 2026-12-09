@@ -73,18 +73,20 @@ export function ToastProvider({ children }) {
 /* ---------- Estrutura de página ---------- */
 
 export function PageHeader({ title, subtitle, actions }) {
-  // O subtítulo ocupa a largura toda: o título fica sempre na mesma altura, com ou sem botões ao lado.
+  // Título em cima e subtítulo embaixo: o título fica sempre na mesma altura, com ou sem subtítulo ou botões.
   return (
     <Box sx={{ mb: { xs: 2.5, md: 3.5 } }}>
-      {subtitle && (
-        <Typography color="text.secondary" sx={{ fontSize: { xs: 15, md: 18 }, mb: 0.5 }}>
-          {subtitle}
-        </Typography>
-      )}
       <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ alignItems: { xs: "stretch", md: "flex-end" }, justifyContent: "space-between" }}>
-        <Typography variant="h1" component="h1" sx={{ minWidth: 0 }}>
-          {title}
-        </Typography>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="h1" component="h1">
+            {title}
+          </Typography>
+          {subtitle && (
+            <Typography color="text.secondary" sx={{ fontSize: { xs: 15, md: 18 }, mt: 1 }}>
+              {subtitle}
+            </Typography>
+          )}
+        </Box>
         {actions && <Stack direction="row" sx={{ flexShrink: 0, flexWrap: "wrap", gap: 1 }}>{actions}</Stack>}
       </Stack>
     </Box>
