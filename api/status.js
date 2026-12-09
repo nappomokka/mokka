@@ -13,7 +13,7 @@ export const { GET } = route({
       return json({ database: "ok", schema: r?.version ?? 0, email });
     } catch (error) {
       console.error("[status]", error);
-      return json({ database: "error", email }, 503);
+      return json({ database: "error", detail: String(error.message || error).slice(0, 300), email }, 503);
     }
   },
 });

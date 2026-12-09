@@ -2,20 +2,35 @@
 // Não é preciso rodar SQL à mão: na primeira chamada o servidor cria o que faltar.
 import pg from "pg";
 
-/** Aceita os nomes de variável que a integração Neon/Postgres da Vercel cria. */
+/**
+ * Aceita os nomes de variável que a integração Neon/Postgres da Vercel cria.
+ * Prefere a conexão direta (sem pooler), que mantém o search_path da sessão.
+ */
 export function databaseUrl() {
-  const names = ["DATABASE_URL", "POSTGRES_URL", "POSTGRES_PRISMA_URL"];
+  const names = ["DATABASE_URL_UNPOOLED", "POSTGRES_URL_NON_POOLING", "DATABASE_URL", "POSTGRES_URL", "POSTGRES_PRISMA_URL"];
   for (const n of names) if (process.env[n]) return process.env[n];
-  for (const [key, value] of Object.entries(process.env)) {
-    if (value && /(_DATABASE_URL|_POSTGRES_URL)$/.test(key) && /^postgres(ql)?:\/\//.test(value)) return value;
-  }
-  return null;
+  const found = Object.entries(process.env).filter(
+    ([key, value]) => value && /(_DATABASE_URL|_POSTGRES_URL)(_UNPOOLED|_NON_POOLING)?$/.test(key) && /^postgres(ql)?:\/\//.test(value),
+  );
+  const direct = found.find(([key]) => /(_UNPOOLED|_NON_POOLING)$/.test(key));
+  return (direct ?? found[0])?.[1] ?? null;
 }
+
+/**
+ * Todas as tabelas ficam no esquema próprio "gestao", separadas de qualquer outra coisa
+ * que já exista no mesmo banco (por exemplo, tabelas de versões antigas do app).
+ */
+const APP_SCHEMA = "gestao";
 
 let pool = null;
 function getPool() {
   if (!pool) {
-    pool = new pg.Pool({ connectionString: databaseUrl(), max: 3, idleTimeoutMillis: 10_000 });
+    pool = new pg.Pool({ connectionString: databaseUrl(), max: 3, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 20_000 });
+    pool.on("connect", (client) => {
+      client.query(`set search_path to ${APP_SCHEMA}`).catch(() => {});
+    });
+    // Conexão ociosa derrubada pelo Neon: descarta sem derrubar a função.
+    pool.on("error", (error) => console.error("[db] conexão encerrada:", error.message));
   }
   return pool;
 }
@@ -205,7 +220,9 @@ async function ensureSchema() {
     // Lock dentro da transação: funciona também pelo pooler do Neon.
     await client.query("begin");
     await client.query("select pg_advisory_xact_lock(727001)");
-    const exists = await client.query("select to_regclass('public.app_schema') is not null as ok");
+    await client.query(`create schema if not exists ${APP_SCHEMA}`);
+    await client.query(`set local search_path to ${APP_SCHEMA}`);
+    const exists = await client.query(`select to_regclass('${APP_SCHEMA}.app_schema') is not null as ok`);
     let version = 0;
     if (exists.rows[0].ok) {
       const r = await client.query("select version from app_schema limit 1");

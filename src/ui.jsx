@@ -294,6 +294,11 @@ export function SetupNotice() {
       {status.database === "missing"
         ? "O banco de dados não está conectado. Na Vercel: Storage → Create Database → Neon → conecte ao projeto e faça Redeploy."
         : "Não foi possível falar com o banco de dados. Confira a integração do Neon na Vercel e faça Redeploy."}
+      {status.detail && (
+        <Box component="code" sx={{ display: "block", mt: 1, fontSize: 12, opacity: 0.8, wordBreak: "break-word" }}>
+          {status.detail}
+        </Box>
+      )}
     </Alert>
   );
 }
