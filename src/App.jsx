@@ -8,6 +8,8 @@ import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
+import CheckRounded from "@mui/icons-material/CheckRounded";
+import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
 import NotificationsNoneRounded from "@mui/icons-material/NotificationsNoneRounded";
 import PersonAddOutlined from "@mui/icons-material/PersonAddOutlined";
 import PersonRounded from "@mui/icons-material/PersonRounded";
@@ -221,7 +223,7 @@ function Wordmark({ compact }) {
         <Typography noWrap sx={{ fontWeight: 600, fontSize: compact ? 22 : 30, letterSpacing: "-0.045em", lineHeight: 1, maxWidth: compact ? 180 : 280 }}>
           {name.toLowerCase()}
         </Typography>
-        <Typography sx={{ fontSize: compact ? 10 : 11.5, lineHeight: 1.1, mt: 0.25, fontWeight: 500 }}>gestão.</Typography>
+        <Typography sx={{ fontSize: compact ? 10 : 11.5, lineHeight: 1.1, mt: 0.25, fontWeight: 500 }}>{me.company.settings?.demo ? "demonstração · gestão." : "gestão."}</Typography>
       </Box>
     </ButtonBase>
   );
@@ -583,6 +585,32 @@ function UserMenu() {
           </Typography>
         </Box>
         <Divider />
+        {me.companies.length > 1 && (
+          <Box sx={{ py: 0.5 }}>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 2, pt: 0.5 }}>
+              Empresas
+            </Typography>
+            {me.companies.map((c) => (
+              <MenuItem
+                key={c.id}
+                selected={c.id === me.company.id}
+                onClick={async () => {
+                  setAnchor(null);
+                  if (c.id === me.company.id) return;
+                  await api("/api/companies?action=switch", { body: { companyId: c.id } });
+                  window.location.replace("/inicio");
+                }}
+              >
+                <ListItemIcon>{c.id === me.company.id ? <CheckRounded /> : <StorefrontOutlined />}</ListItemIcon>
+                <Typography noWrap sx={{ flex: 1 }}>
+                  {c.tradeName}
+                  {c.settings?.demo ? " (demo)" : ""}
+                </Typography>
+              </MenuItem>
+            ))}
+            <Divider sx={{ mt: 0.5 }} />
+          </Box>
+        )}
         <MenuItem component={Link} to="/perfil" onClick={() => setAnchor(null)}>
           <ListItemIcon>
             <PersonRounded />

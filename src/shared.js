@@ -156,7 +156,7 @@ export const mask = {
 };
 
 export function initials(name) {
-  const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);
+  const parts = String(name ?? "").trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
   if (parts.length === 0) return "?";
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }

@@ -26,7 +26,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useSession } from "./App";
-import { can, ENTRY_STATUS, formatDate, formatMoney, formatNumber, formatPercent, initials } from "./shared";
+import { can, ENTRY_STATUS, formatDate, formatMoney, formatNumber, formatPercent, initials, isoToBr } from "./shared";
 import { PASTELS } from "./theme";
 import { CircleButton, Loading, periodPreset, useApi } from "./ui";
 
@@ -444,17 +444,17 @@ export function Dashboard() {
             <Box sx={{ display: "grid", gap: { xs: 1.25, sm: 2 }, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))", lg: "repeat(6, minmax(0, 1fr))" } }}>
               {[
                 ["Receita bruta", formatMoney(data.finance.receitaBruta), null],
-                ["Resultado", formatMoney(data.finance.resultado), `margem ${formatPercent(data.finance.margem)}`, data.finance.resultado < 0 ? "error.main" : "success.main"],
+                ["Resultado", formatMoney(data.finance.resultado), `margem ${formatPercent(data.finance.margem)}${data.finance.resultTo && data.finance.resultTo < data.to ? ` · até ${isoToBr(data.finance.resultTo).slice(0, 5)}` : ""}`, data.finance.resultado < 0 ? "error.main" : "success.main"],
                 ["Saldo em contas", formatMoney(data.finance.saldo), "hoje"],
                 ["A pagar", formatMoney(data.finance.aPagar), data.finance.atrasado > 0 ? `${formatMoney(data.finance.atrasado)} atrasado` : "nada atrasado", data.finance.atrasado > 0 ? "error.main" : undefined],
                 ["CMV", formatMoney(data.finance.cmv), data.finance.receitaLiquida > 0 ? `${formatPercent(data.finance.cmv / data.finance.receitaLiquida)} da receita` : null],
                 ["Estoque", formatMoney(data.stock?.value ?? 0), data.stock ? `${data.stock.products} produtos` : null],
               ].map(([label, value, hint, color]) => (
-                <Card key={label} sx={{ p: { xs: 2, sm: 2.5 } }}>
+                <Card key={label} sx={{ p: { xs: 2, sm: 2.5 }, containerType: "inline-size" }}>
                   <Typography color="text.secondary" sx={{ fontSize: 15 }}>
                     {label}
                   </Typography>
-                  <Typography sx={{ fontSize: { xs: 20, sm: 25 }, fontWeight: 600, mt: 0.75, letterSpacing: "-0.02em", color, wordBreak: "break-word" }}>{value}</Typography>
+                  <Typography sx={{ fontSize: "clamp(15px, 12.5cqi, 26px)", fontWeight: 600, mt: 0.75, letterSpacing: "-0.02em", color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</Typography>
                   {hint && (
                     <Typography color={color === "error.main" && label === "A pagar" ? "error.main" : "text.secondary"} sx={{ fontSize: 13, mt: 0.25 }}>
                       {hint}

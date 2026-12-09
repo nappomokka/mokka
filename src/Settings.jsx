@@ -53,7 +53,7 @@ import {
   SEGMENTS,
   TAX_REGIMES,
 } from "./shared";
-import { EmptyState, FieldGrid, FormSection, ImageUpload, Loading, NoAccess, PageHeader, SubmitButton, useApi, useToast } from "./ui";
+import { ConfirmDialog, EmptyState, FieldGrid, FormSection, ImageUpload, Loading, NoAccess, PageHeader, SubmitButton, useAction, useApi, useToast } from "./ui";
 
 /* ================================================================== */
 /* Empresa                                                             */
@@ -298,7 +298,96 @@ function CompanyPage() {
     <Stack spacing={2}>
       <CompanyForm key={data.company.id} initial={data.company} logoUrl={me.company.logoUrl} readOnly={readOnly} onSaved={refresh} />
       <PreferencesSection initial={data.company} readOnly={readOnly} onSaved={refresh} />
+      {me.role === "proprietario" && !me.company.settings.demo && <DemoSection />}
     </Stack>
+  );
+}
+
+const DEMO_COUNT_LABELS = {
+  movimentos: "movimentações de estoque",
+  lancamentos: "lançamentos financeiros",
+  baixas: "pagamentos e recebimentos",
+  compras: "pedidos de compra",
+  produtos: "produtos",
+  fornecedores: "fornecedores",
+};
+
+function DemoSection() {
+  const { refresh } = useSession();
+  const { data, reload } = useApi("/api/companies?action=demo-status");
+  const { run, pending } = useAction();
+  const toast = useToast();
+  const [confirm, setConfirm] = useState(null);
+  if (!data) return null;
+  const copy = (text) => navigator.clipboard?.writeText(text).then(() => toast({ message: "Copiado." }));
+  async function go(kind) {
+    await run(`/api/companies?action=${kind}`, {}, { onDone: () => (reload(), refresh()) }).catch(() => {});
+    setConfirm(null);
+  }
+  return (
+    <FormSection
+      title="Conta de demonstração"
+      description="Cria a Casa Maré, um bar e cozinha fictício com cerca de 6 meses de operação: fornecedores, produtos, compras, estoque, contas, DRE e alertas. Fica separada da sua empresa e tem logins próprios para mostrar ao cliente."
+      footer={
+        <>
+          {data.exists && (
+            <Button color="error" disabled={pending} onClick={() => setConfirm("demo-remove")}>
+              Apagar demonstração
+            </Button>
+          )}
+          <Button variant="contained" disabled={pending} onClick={() => (data.exists ? setConfirm("demo-create") : go("demo-create"))}>
+            {pending ? "Gerando, aguarde…" : data.exists ? "Recriar com dados de hoje" : "Criar demonstração"}
+          </Button>
+        </>
+      }
+    >
+      <Stack spacing={2}>
+        {data.exists ? (
+          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+            {Object.entries(DEMO_COUNT_LABELS).map(([k, label]) => (
+              <Chip key={k} variant="outlined" label={`${Number(data.counts[k]).toLocaleString("pt-BR")} ${label}`} />
+            ))}
+          </Stack>
+        ) : (
+          <Alert severity="info">Leva alguns segundos. Você também entra nela como proprietário e alterna pelo menu do perfil.</Alert>
+        )}
+        <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
+          {data.logins.map((l) => (
+            <Stack key={l.email} direction="row" spacing={1.5} sx={{ alignItems: "center", p: 1.5, borderRadius: 4, bgcolor: "action.hover" }}>
+              <Avatar sx={{ width: 36, height: 36, fontSize: 14, bgcolor: "secondary.main" }}>{initials(l.name)}</Avatar>
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Typography noWrap sx={{ fontWeight: 600 }}>
+                  {l.name} · {ROLE_LABELS[l.role]}
+                </Typography>
+                <Typography noWrap variant="body2" color="text.secondary">
+                  {l.email}
+                </Typography>
+              </Box>
+              <IconButton aria-label={`Copiar ${l.email}`} onClick={() => copy(l.email)}>
+                <ContentCopyRounded fontSize="small" />
+              </IconButton>
+            </Stack>
+          ))}
+        </Box>
+        <Typography variant="body2" color="text.secondary">
+          Senha de todos os logins: <b>{data.password}</b>
+        </Typography>
+      </Stack>
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        title={confirm === "demo-remove" ? "Apagar a demonstração?" : "Recriar a demonstração?"}
+        description={
+          confirm === "demo-remove"
+            ? "A Casa Maré e os logins de demonstração serão apagados. Sua empresa não é afetada."
+            : "Os dados atuais da Casa Maré serão apagados e gerados de novo, terminando hoje. Sua empresa não é afetada."
+        }
+        confirmLabel={confirm === "demo-remove" ? "Apagar" : "Recriar"}
+        color={confirm === "demo-remove" ? "error" : "primary"}
+        loading={pending}
+        onConfirm={() => go(confirm)}
+        onClose={() => setConfirm(null)}
+      />
+    </FormSection>
   );
 }
 

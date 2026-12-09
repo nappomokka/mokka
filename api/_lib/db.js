@@ -49,7 +49,7 @@ export class DbNotConfigured extends Error {
 }
 
 // Versão do esquema. Ao mudar o SQL abaixo, some 1 e escreva a alteração em MIGRATIONS.
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const SCHEMA = `
 create table if not exists users (
@@ -564,6 +564,14 @@ insert into financial_accounts (company_id, name, kind) select id, 'Caixa', 'cai
 // Alterações do esquema, aplicadas em ordem. Nunca edite uma versão já publicada: crie a próxima.
 const MIGRATIONS = {
   2: MIGRATION_2,
+  // Índices para saldos por lote e por produto com muitas movimentações (ex.: conta de demonstração).
+  3: `
+create index if not exists stock_movements_batch_idx on stock_movements (batch_id) where batch_id is not null;
+create index if not exists stock_movements_product_only_idx on stock_movements (product_id);
+create index if not exists stock_batches_product_idx on stock_batches (product_id);
+create index if not exists settlements_account_idx on settlements (account_id);
+create index if not exists financial_entries_purchase_idx on financial_entries (purchase_id) where purchase_id is not null;
+`,
 };
 
 let ready = null;

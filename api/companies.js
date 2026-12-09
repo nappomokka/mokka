@@ -1,10 +1,22 @@
 // Empresas: criar (onboarding), dados, logo, troca da empresa ativa e resumo do início.
-//   GET  /api/companies?action=get | overview
-//   POST /api/companies?action=update | settings | switch | logo | remove-logo
+//   GET  /api/companies?action=get | overview | demo-status
+//   POST /api/companies?action=update | settings | switch | logo | remove-logo | demo-create | demo-remove
 import { getContext, requireUser, userCompanies } from "./_lib/auth.js";
 import { audit, one, query, tx } from "./_lib/db.js";
 import { fileUrl, HttpError, json, notFoundAction, readImage, readJson, requireUuid, route } from "./_lib/http.js";
-import { companySchema, fieldErrors } from "../src/shared.js";
+import { companySchema, fieldErrors, todayISO } from "../src/shared.js";
+import { createDemo, DEMO_DOMAIN, DEMO_PASSWORD, DEMO_USERS, removeDemo } from "./_lib/demo.js";
+
+const demoLogins = () => DEMO_USERS.map((u) => ({ name: u.name, role: u.role, email: `${u.key}@${DEMO_DOMAIN}` }));
+
+/** Só o proprietário de uma empresa real (não a própria demonstração) mexe na demonstração. */
+async function demoContext(request) {
+  const ctx = await getContext(request, "usuarios", "write");
+  if (ctx.role !== "proprietario") throw new HttpError(403, "Só o proprietário pode gerenciar a demonstração.");
+  if (ctx.user.email.toLowerCase().endsWith(`@${DEMO_DOMAIN}`)) throw new HttpError(403, "Entre com a sua conta para gerenciar a demonstração.");
+  if (ctx.company.settings?.demo) throw new HttpError(409, "Volte para a sua empresa (menu do perfil) para gerenciar a demonstração.");
+  return ctx;
+}
 
 const COLUMNS = {
   tradeName: "trade_name",
@@ -46,6 +58,21 @@ export const { GET, POST } = route({
       const c = await one("select * from companies where id = $1", [ctx.companyId]);
       return json({ company: toClient(c) });
     }
+    if (action === "demo-status") {
+      await demoContext(request);
+      const c = await one("select id, trade_name, created_at from companies where settings->>'demo' = 'true' limit 1");
+      if (!c) return json({ exists: false, logins: demoLogins(), password: DEMO_PASSWORD });
+      const n = await one(
+        `select (select count(*) from stock_movements where company_id = $1)::int as movimentos,
+                (select count(*) from financial_entries where company_id = $1)::int as lancamentos,
+                (select count(*) from settlements where company_id = $1)::int as baixas,
+                (select count(*) from purchase_orders where company_id = $1)::int as compras,
+                (select count(*) from products where company_id = $1)::int as produtos,
+                (select count(*) from suppliers where company_id = $1)::int as fornecedores`,
+        [c.id],
+      );
+      return json({ exists: true, company: { id: c.id, name: c.trade_name, createdAt: c.created_at }, counts: n, logins: demoLogins(), password: DEMO_PASSWORD });
+    }
     if (action === "overview") {
       const ctx = await getContext(request);
       const c = await one("select * from companies where id = $1", [ctx.companyId]);
@@ -81,6 +108,25 @@ export const { GET, POST } = route({
       return json({ ok: true, message: image ? "Logo atualizado." : "Logo removido." });
     }
 
+    if (action === "demo-create" || action === "demo-remove") {
+      const ctx = await demoContext(request);
+      const result = await tx(async (db) => {
+        await db.query("select pg_advisory_xact_lock(727003)");
+        if (action === "demo-remove") {
+          await removeDemo(db);
+          return null;
+        }
+        const demo = await createDemo(db, todayISO("America/Sao_Paulo"));
+        // Quem criou também entra na demonstração como proprietário, para alternar pelo menu do perfil.
+        await db.query("insert into memberships (company_id, user_id, role) values ($1,$2,'proprietario') on conflict do nothing", [demo.companyId, ctx.userId]);
+        await audit(db, ctx, "create", "demo_company", demo.companyId, demo.counts);
+        return demo;
+      });
+      if (!result) return json({ ok: true, message: "Demonstração apagada." });
+      const total = Object.values(result.counts).reduce((a, b) => a + b, 0);
+      return json({ ok: true, message: `Demonstração criada com ${total.toLocaleString("pt-BR")} registros.`, counts: result.counts, logins: demoLogins(), password: DEMO_PASSWORD });
+    }
+
     const body = await readJson(request);
 
     if (action === "settings") {
@@ -89,7 +135,7 @@ export const { GET, POST } = route({
       const timezone = typeof body.timezone === "string" && /^[A-Za-z_]+\/[A-Za-z_\/]+$/.test(body.timezone) ? body.timezone : "America/Sao_Paulo";
       const settings = { remindDays: days.sort((a, b) => a - b), allowNegativeStock: body.allowNegativeStock === true };
       await tx(async (db) => {
-        await db.query("update companies set settings = $2, timezone = $3, updated_at = now() where id = $1", [ctx.companyId, settings, timezone]);
+        await db.query("update companies set settings = coalesce(settings, '{}'::jsonb) || $2::jsonb, timezone = $3, updated_at = now() where id = $1", [ctx.companyId, settings, timezone]);
         await audit(db, ctx, "update", "company_settings", ctx.companyId, settings);
       });
       return json({ ok: true, message: "Preferências salvas." });

@@ -364,7 +364,9 @@ export const { GET } = route({
       const { from, to } = periodOf(url, ctx.today);
       const out = { from, to, today: ctx.today };
       if (can(ctx.role, "painel_financeiro")) {
-        const dre = await dreData(ctx, from, to);
+        // No período em andamento o resultado vai só até hoje: custos com competência futura ainda não aconteceram.
+        const resultTo = from <= ctx.today && to > ctx.today ? ctx.today : to;
+        const dre = await dreData(ctx, from, resultTo);
         const totals = dre.totals;
         const despesas = round2(dre.receitaBruta - dre.resultadoLiquido);
         const open = await query(
@@ -398,6 +400,7 @@ export const { GET } = route({
           [ctx.companyId, addDays(ctx.today, 7)],
         );
         out.finance = {
+          resultTo,
           receitaBruta: dre.receitaBruta,
           receitaLiquida: dre.receitaLiquida,
           despesas,
