@@ -347,36 +347,6 @@ function TasksCard() {
 
 /* ---------- Coluna da direita ---------- */
 
-function DeliveriesCard({ deliveries }) {
-  return (
-    <Panel title="Entregas" actions={<CircleButton label="Compras" to="/compras"><LocalShippingRounded /></CircleButton>}>
-      <Stack spacing={1.25} sx={{ mt: 1 }}>
-        {deliveries.length === 0 && <Typography color="text.secondary">Nenhuma entrega prevista para os próximos 7 dias.</Typography>}
-        {deliveries.slice(0, 4).map((o) => (
-          <ButtonBase key={o.id} component={Link} to={`/compras/${o.id}`} sx={{ display: "block", textAlign: "left", border: 1, borderColor: "divider", borderRadius: "17px", p: 2.25, color: "inherit" }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-              <Typography color="text.secondary" sx={{ fontSize: 14, flex: 1, whiteSpace: "nowrap" }}>
-                {o.late ? "Atrasada" : "Entrega"} ·{" "}
-                <Box component="b" sx={{ fontWeight: 700, color: o.late ? "error.main" : "text.primary" }}>
-                  {formatDate(o.expected_date).slice(0, 5)}
-                </Box>
-              </Typography>
-              <NorthEastRounded fontSize="small" />
-            </Stack>
-            <Typography sx={{ fontSize: 16.5, fontWeight: 500, mt: 0.75, lineHeight: 1.3 }}>{o.supplier}</Typography>
-            <Typography color="text.secondary" sx={{ mt: 0.5, fontSize: 14.5 }}>
-              <Box component="span" sx={{ whiteSpace: "nowrap" }}>Pedido #{o.number}</Box> · <Box component="span" sx={{ whiteSpace: "nowrap" }}>{o.statusLabel}</Box>
-            </Typography>
-          </ButtonBase>
-        ))}
-      </Stack>
-      <Button component={Link} to="/compras" endIcon={<ChevronRightRounded />} sx={{ alignSelf: "flex-start", mt: 1.5, px: 0.5, fontSize: 16, color: "text.primary" }}>
-        Ver todas as compras
-      </Button>
-    </Panel>
-  );
-}
-
 const AVATAR_COLORS = ["#ffd8c2", "#cfe7ff", "#ffd3f1", "#c9f2da", "#e6dcff"];
 
 function StockAlertsCard({ stock }) {
@@ -435,34 +405,27 @@ export function Dashboard() {
 
   return (
     <>
-      <Stack direction={{ xs: "column", lg: "row" }} spacing={2} sx={{ mb: 3, justifyContent: "space-between", alignItems: { lg: "flex-end" } }}>
-        <Box>
-          <Typography color="text.secondary" sx={{ fontSize: { xs: 15, md: 18 }, mb: 0.5 }}>
-            Acompanhe o dia a dia da sua empresa
-          </Typography>
-          <Typography variant="h1">Visão geral</Typography>
-        </Box>
+      <Stack direction={{ xs: "column", lg: "row" }} sx={{ mb: 2.5, gap: 2, justifyContent: "space-between", alignItems: { lg: "center" } }}>
+        {finance && (
+          <Stack direction="row" spacing={1} sx={{ overflowX: "auto", pb: 0.5, minWidth: 0 }}>
+            {PERIODS.map(([k, label]) => (
+              <Pill key={k} active={preset === k} onClick={() => setPreset(k)}>
+                {label}
+              </Pill>
+            ))}
+            <Typography color="text.secondary" sx={{ alignSelf: "center", pl: 1, whiteSpace: "nowrap", display: { xs: "none", sm: "block" } }}>
+              {formatDate(period.from)} a {formatDate(period.to)}
+            </Typography>
+          </Stack>
+        )}
         <ButtonBase
           onClick={openSearch}
-          sx={{ display: { xs: "none", md: "flex" }, width: { md: "100%", lg: 520 }, height: 70, borderRadius: "24px", border: 1, borderColor: "rgba(17,26,28,.14)", justifyContent: "flex-start", gap: 1.5, px: 3, color: "text.secondary" }}
+          sx={{ display: { xs: "none", md: "flex" }, order: { md: -1, lg: 0 }, flexShrink: 0, width: { md: "100%", lg: 440 }, height: 60, ml: { lg: "auto" }, borderRadius: "21px", border: 1, borderColor: "rgba(17,26,28,.14)", justifyContent: "flex-start", gap: 1.5, px: 3, color: "text.secondary" }}
         >
-          <SearchRounded sx={{ fontSize: 28, color: "text.primary" }} />
-          <Typography noWrap sx={{ fontSize: 18 }}>Buscar fornecedor, produto, conta, pedido…</Typography>
+          <SearchRounded sx={{ fontSize: 26, color: "text.primary" }} />
+          <Typography noWrap sx={{ fontSize: 17 }}>Buscar fornecedor, produto, conta, pedido…</Typography>
         </ButtonBase>
       </Stack>
-
-      {finance && (
-        <Stack direction="row" spacing={1} sx={{ mb: 2.5, overflowX: "auto", pb: 0.5 }}>
-          {PERIODS.map(([k, label]) => (
-            <Pill key={k} active={preset === k} onClick={() => setPreset(k)}>
-              {label}
-            </Pill>
-          ))}
-          <Typography color="text.secondary" sx={{ alignSelf: "center", pl: 1, whiteSpace: "nowrap", display: { xs: "none", sm: "block" } }}>
-            {formatDate(period.from)} a {formatDate(period.to)}
-          </Typography>
-        </Stack>
-      )}
 
       {error && <Alert severity="error">{error.message}</Alert>}
       {!data ? (
@@ -549,7 +512,6 @@ export function Dashboard() {
               {!data.finance && <TasksCard />}
             </Stack>
             <Stack spacing={2} sx={{ order: { md: 2, lg: 0 }, minWidth: 0 }}>
-              {data.deliveries && <DeliveriesCard deliveries={data.deliveries} />}
               {data.stock && <StockAlertsCard stock={data.stock} />}
             </Stack>
           </Box>
