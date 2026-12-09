@@ -231,13 +231,75 @@ function CompanyForm({ initial, logoUrl, readOnly, onSaved }) {
   );
 }
 
+const REMIND_OPTIONS = [
+  [0, "No dia"],
+  [1, "1 dia antes"],
+  [3, "3 dias antes"],
+  [7, "7 dias antes"],
+  [15, "15 dias antes"],
+];
+
+function PreferencesSection({ initial, readOnly, onSaved }) {
+  const toast = useToast();
+  const [days, setDays] = useState(initial.settings.remindDays);
+  const [negative, setNegative] = useState(initial.settings.allowNegativeStock);
+  const [pending, setPending] = useState(false);
+  async function save() {
+    setPending(true);
+    try {
+      const res = await api("/api/companies?action=settings", { body: { remindDays: days, allowNegativeStock: negative, timezone: initial.timezone } });
+      toast({ message: res.message });
+      onSaved();
+    } catch (e) {
+      toast({ message: e.message, severity: "error" });
+    }
+    setPending(false);
+  }
+  return (
+    <FormSection
+      title="Alertas e estoque"
+      description="Quando avisar sobre pagamentos, recebimentos e lembretes. Os alertas aparecem no sino de notificações."
+      footer={!readOnly && <Button variant="contained" disabled={pending} onClick={save}>Salvar preferências</Button>}
+    >
+      <Stack spacing={2}>
+        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
+          {REMIND_OPTIONS.map(([d, label]) => {
+            const on = days.includes(d);
+            return (
+              <Chip
+                key={d}
+                label={label}
+                color={on ? "primary" : "default"}
+                variant={on ? "filled" : "outlined"}
+                disabled={readOnly}
+                aria-pressed={on}
+                onClick={() => setDays((x) => (on ? x.filter((y) => y !== d) : [...x, d].sort((a, b) => a - b)))}
+              />
+            );
+          })}
+        </Stack>
+        <FormControlLabel
+          control={<Switch checked={negative} disabled={readOnly} onChange={(e) => setNegative(e.target.checked)} />}
+          label="Permitir saída de estoque acima do saldo (não recomendado)"
+        />
+      </Stack>
+    </FormSection>
+  );
+}
+
 function CompanyPage() {
   const { me, refresh } = useSession();
   const { data, error } = useApi("/api/companies?action=get");
   if (!can(me.role, "empresa")) return <NoAccess />;
   if (error) return <Alert severity="error">{error.message}</Alert>;
   if (!data) return <Loading />;
-  return <CompanyForm key={data.company.id} initial={data.company} logoUrl={me.company.logoUrl} readOnly={!can(me.role, "empresa", "write")} onSaved={refresh} />;
+  const readOnly = !can(me.role, "empresa", "write");
+  return (
+    <Stack spacing={2}>
+      <CompanyForm key={data.company.id} initial={data.company} logoUrl={me.company.logoUrl} readOnly={readOnly} onSaved={refresh} />
+      <PreferencesSection initial={data.company} readOnly={readOnly} onSaved={refresh} />
+    </Stack>
+  );
 }
 
 /* ================================================================== */

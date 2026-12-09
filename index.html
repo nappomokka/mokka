@@ -9,6 +9,17 @@
     <title>Gestão</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <style>
+      /* Exportar em PDF: imprime só o conteúdo, sem menus. */
+      @media print {
+        .no-print, aside, header, .MuiBottomNavigation-root { display: none !important; }
+        .print-only { display: block !important; margin-bottom: 16px; }
+        main { padding: 0 !important; }
+        .app-content { margin-left: 0 !important; }
+        body * { box-shadow: none !important; }
+        @page { margin: 14mm; }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>

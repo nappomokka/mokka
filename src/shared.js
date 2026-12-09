@@ -91,6 +91,9 @@ export const formatMoney = (value) => brl.format(Number(value ?? 0));
 
 export function formatDate(value, timeZone = "America/Sao_Paulo") {
   if (!value) return "";
+  // Data pura (aaaa-mm-dd) não tem fuso: formata direto, sem converter.
+  const m = typeof value === "string" && value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `${m[3]}/${m[2]}/${m[1]}`;
   return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone }).format(new Date(value));
 }
 
@@ -405,3 +408,314 @@ export const PHASE_LABELS = {
   4: "DRE, painel e relatórios",
   5: "Qualidade e lançamento",
 };
+
+/* ================================================================== */
+/* Fases 2 a 4: regras de negócio compartilhadas                       */
+/* ================================================================== */
+
+/* ---------- Datas (sempre aaaa-mm-dd no banco, dd/mm/aaaa na tela) ---------- */
+
+const pad = (n) => String(n).padStart(2, "0");
+export const isIsoDate = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+
+/** Hoje no fuso da empresa, como aaaa-mm-dd. */
+export function todayISO(timeZone = "America/Sao_Paulo", now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const get = (t) => parts.find((p) => p.type === t).value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+const toUtc = (iso) => new Date(`${iso}T00:00:00Z`);
+const fromUtc = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+
+export function addDays(iso, n) {
+  const d = toUtc(iso);
+  d.setUTCDate(d.getUTCDate() + n);
+  return fromUtc(d);
+}
+
+export const lastDayOfMonth = (year, month0) => new Date(Date.UTC(year, month0 + 1, 0)).getUTCDate();
+
+/** Soma meses mantendo o dia original da regra (31 vira 28/29/30 quando o mês é menor). */
+export function addMonthsKeepingDay(iso, months, anchorDay) {
+  const d = toUtc(iso);
+  const total = d.getUTCFullYear() * 12 + d.getUTCMonth() + months;
+  const year = Math.floor(total / 12);
+  const month0 = total % 12;
+  const day = Math.min(anchorDay ?? d.getUTCDate(), lastDayOfMonth(year, month0));
+  return `${year}-${pad(month0 + 1)}-${pad(day)}`;
+}
+
+export const diffDays = (a, b) => Math.round((toUtc(b) - toUtc(a)) / 86_400_000);
+export const weekdayOf = (iso) => toUtc(iso).getUTCDay();
+export const monthStart = (iso) => `${iso.slice(0, 7)}-01`;
+export function monthEnd(iso) {
+  const [y, m] = iso.split("-").map(Number);
+  return `${y}-${pad(m)}-${pad(lastDayOfMonth(y, m - 1))}`;
+}
+
+/** "dd/mm/aaaa" → "aaaa-mm-dd" (ou null se inválida). */
+export function brToIso(value) {
+  const m = String(value ?? "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2]}-${m[1]}`;
+  if (!isIsoDate(iso)) return null;
+  return fromUtc(toUtc(iso)) === iso ? iso : null;
+}
+
+export const isoToBr = (iso) => (isIsoDate(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "");
+
+/** Máscara de data enquanto digita: 08122026 → 08/12/2026. */
+export function maskDate(v) {
+  const d = onlyDigits(v).slice(0, 8);
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return `${d.slice(0, 2)}/${d.slice(2)}`;
+  return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
+}
+
+export const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+export const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+export const WEEKDAYS_LONG = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+/* ---------- Números (vírgula decimal) ---------- */
+
+/** "1.234,56" ou "1234.56" → 1234.56; vazio → null. */
+export function parseDecimal(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  let s = String(value).trim().replace(/\s|R\$/g, "");
+  if (!s) return null;
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+export const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+export const round4 = (n) => Math.round((Number(n) + Number.EPSILON) * 10_000) / 10_000;
+
+export function formatNumber(value, maxDecimals = 3) {
+  return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: maxDecimals }).format(Number(value ?? 0));
+}
+
+export const formatPercent = (value) =>
+  value === null || value === undefined || !Number.isFinite(value)
+    ? "—"
+    : new Intl.NumberFormat("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+
+/** Valor para campo de dinheiro: 1234.5 → "1.234,50". */
+export const moneyInput = (n) =>
+  n === null || n === undefined || n === "" ? "" : new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n));
+
+/** Máscara de dinheiro: dígitos viram centavos. "123456" → "1.234,56". */
+export function maskMoney(v) {
+  const d = onlyDigits(v).replace(/^0+(?=\d)/, "").slice(0, 13);
+  if (!d) return "";
+  return moneyInput(Number(d) / 100);
+}
+
+/* ---------- Financeiro ---------- */
+
+export const PAYMENT_METHODS = {
+  pix: "PIX",
+  boleto: "Boleto",
+  cartao_credito: "Cartão de crédito",
+  cartao_debito: "Cartão de débito",
+  transferencia: "Transferência",
+  dinheiro: "Dinheiro",
+};
+
+export const ACCOUNT_KINDS = { caixa: "Caixa", banco: "Conta bancária", cartao: "Cartão", outro: "Outra" };
+
+export const ENTRY_STATUS = {
+  agendado: { label: "Agendado", color: "info" },
+  pendente: { label: "Pendente", color: "warning" },
+  atrasado: { label: "Atrasado", color: "error" },
+  parcial: { label: "Parcialmente pago", color: "secondary" },
+  pago: { label: "Pago", color: "success" },
+  cancelado: { label: "Cancelado", color: "default" },
+};
+
+/**
+ * Situação derivada (nunca marca como pago sozinha):
+ * cancelado > pago > atrasado (vencido com saldo) > parcial > agendado > pendente.
+ */
+export function entryStatus({ canceledAt, amount, paid, dueDate, scheduled }, today) {
+  if (canceledAt) return "cancelado";
+  const remaining = round2(Number(amount) - Number(paid || 0));
+  if (remaining <= 0) return "pago";
+  if (dueDate < today) return "atrasado";
+  if (Number(paid) > 0) return "parcial";
+  if (scheduled) return "agendado";
+  return "pendente";
+}
+
+export const RECURRENCE_FREQUENCIES = {
+  semanal: "Semanal",
+  quinzenal: "Quinzenal",
+  mensal: "Mensal",
+  bimestral: "Bimestral",
+  trimestral: "Trimestral",
+  semestral: "Semestral",
+  anual: "Anual",
+  dias: "A cada X dias",
+};
+
+const MONTH_STEP = { mensal: 1, bimestral: 2, trimestral: 3, semestral: 6, anual: 12 };
+
+/**
+ * Datas de uma recorrência entre "from" e "to" (inclusive).
+ * Meses curtos usam o último dia válido sem perder o dia original da regra.
+ * Retorna [{ index, date }] com index começando em 1 a partir do início da regra.
+ */
+export function recurrenceDates(rule, from, to) {
+  const { frequency, startDate, endDate, maxOccurrences, intervalDays } = rule;
+  const anchorDay = Number(startDate.slice(8, 10));
+  const out = [];
+  for (let i = 0; i < 2000; i++) {
+    let date;
+    if (MONTH_STEP[frequency]) date = addMonthsKeepingDay(startDate, i * MONTH_STEP[frequency], anchorDay);
+    else {
+      const step = frequency === "semanal" ? 7 : frequency === "quinzenal" ? 14 : Math.max(1, Number(intervalDays) || 1);
+      date = addDays(startDate, i * step);
+    }
+    if (maxOccurrences && i + 1 > maxOccurrences) break;
+    if (endDate && date > endDate) break;
+    if (date > to) break;
+    if (date >= from) out.push({ index: i + 1, date });
+  }
+  return out;
+}
+
+/** "à vista", "30", "30/60/90", "0/30" → [0], [30], [30,60,90]… */
+export function parseTerms(value) {
+  const s = String(value ?? "").trim().toLowerCase();
+  if (!s || s.includes("vista")) return [0];
+  const days = s.split(/[\/,;+\s]+/).map((x) => Number(x)).filter((x) => Number.isInteger(x) && x >= 0 && x <= 720);
+  return days.length ? days.slice(0, 24) : [0];
+}
+
+/** Divide um total em parcelas sem perder centavos (a diferença vai na última). */
+export function splitAmount(total, count) {
+  const base = Math.floor((round2(total) * 100) / count) / 100;
+  const parts = Array.from({ length: count }, () => base);
+  parts[count - 1] = round2(total - base * (count - 1));
+  return parts;
+}
+
+/* ---------- Fornecedores ---------- */
+
+export const SUPPLIER_STATUS = { ativo: "Ativo", inativo: "Inativo", bloqueado: "Bloqueado" };
+
+/* ---------- Produtos e estoque ---------- */
+
+export const UNITS = { un: "unidade", kg: "kg", g: "g", L: "litro", ml: "ml", cx: "caixa", pct: "pacote", gf: "garrafa", dz: "dúzia" };
+export const PRODUCT_TYPES = { revenda: "Revenda", insumo: "Insumo / ingrediente", consumo: "Consumo interno" };
+
+export const MOVEMENT_TYPES = {
+  compra: { label: "Entrada por compra", sign: 1 },
+  devolucao_cliente: { label: "Devolução de cliente", sign: 1 },
+  ajuste_entrada: { label: "Ajuste de entrada", sign: 1 },
+  transferencia_entrada: { label: "Transferência (entrada)", sign: 1 },
+  venda: { label: "Venda", sign: -1 },
+  consumo: { label: "Consumo interno", sign: -1 },
+  perda: { label: "Perda", sign: -1 },
+  desperdicio: { label: "Desperdício", sign: -1 },
+  vencimento: { label: "Vencimento", sign: -1 },
+  devolucao_fornecedor: { label: "Devolução ao fornecedor", sign: -1 },
+  ajuste_saida: { label: "Ajuste de saída", sign: -1 },
+  transferencia_saida: { label: "Transferência (saída)", sign: -1 },
+  estorno: { label: "Estorno", sign: 0 },
+};
+/** Saídas que o usuário escolhe manualmente / pelo leitor. */
+export const MANUAL_OUT = ["consumo", "venda", "perda", "desperdicio", "vencimento", "devolucao_fornecedor"];
+export const MANUAL_IN = ["compra", "devolucao_cliente"];
+export const LOSS_TYPES = ["perda", "desperdicio", "vencimento"];
+
+/** Custo médio ponderado após uma entrada. */
+export function nextAverageCost(onHand, currentAvg, qtyIn, unitCost) {
+  const q = Number(onHand);
+  if (q <= 0) return round4(unitCost);
+  return round4((q * Number(currentAvg) + Number(qtyIn) * Number(unitCost)) / (q + Number(qtyIn)));
+}
+
+export const PURCHASE_STATUS = {
+  rascunho: { label: "Rascunho", color: "default" },
+  pedido: { label: "Pedido feito", color: "info" },
+  parcial: { label: "Recebido em parte", color: "warning" },
+  recebido: { label: "Recebido", color: "success" },
+  cancelado: { label: "Cancelado", color: "default" },
+};
+
+/* ---------- DRE ---------- */
+
+/**
+ * Monta a DRE gerencial a partir dos totais por linha (valores positivos).
+ * resultado_financeiro vem com sinal (receitas − despesas financeiras).
+ */
+export function computeDre(t) {
+  const v = (k) => round2(Number(t[k] || 0));
+  const receitaBruta = v("receita_bruta");
+  const receitaLiquida = round2(receitaBruta - v("deducoes"));
+  const lucroBruto = round2(receitaLiquida - v("cmv"));
+  const despesasOperacionais = round2(v("pessoal") + v("custos_fixos") + v("despesas_variaveis") + v("marketing") + v("administrativo"));
+  const ebitda = round2(lucroBruto - despesasOperacionais);
+  const resultadoOperacional = round2(ebitda - v("depreciacao"));
+  const antesTributos = round2(resultadoOperacional + v("resultado_financeiro"));
+  const resultadoLiquido = round2(antesTributos - v("tributos_lucro"));
+  const ratio = (x) => (receitaLiquida > 0 ? x / receitaLiquida : null);
+  // Margem de contribuição: receita líquida − custos variáveis (CMV + despesas variáveis).
+  const contribuicao = receitaLiquida - v("cmv") - v("despesas_variaveis");
+  const mcPercent = ratio(contribuicao);
+  const custosFixos = round2(v("pessoal") + v("custos_fixos") + v("marketing") + v("administrativo"));
+  const rows = [
+    { id: "receita_bruta", label: "Receita bruta", value: receitaBruta },
+    { id: "deducoes", label: "(−) Deduções e tributos sobre vendas", value: -v("deducoes") },
+    { id: "receita_liquida", label: "(=) Receita líquida", value: receitaLiquida, total: true },
+    { id: "cmv", label: "(−) CMV", value: -v("cmv") },
+    { id: "lucro_bruto", label: "(=) Lucro bruto", value: lucroBruto, total: true },
+    { id: "pessoal", label: "(−) Despesas com pessoal", value: -v("pessoal") },
+    { id: "custos_fixos", label: "(−) Custos fixos operacionais", value: -v("custos_fixos") },
+    { id: "despesas_variaveis", label: "(−) Despesas variáveis", value: -v("despesas_variaveis") },
+    { id: "marketing", label: "(−) Marketing", value: -v("marketing") },
+    { id: "administrativo", label: "(−) Administrativo", value: -v("administrativo") },
+    { id: "ebitda", label: "(=) EBITDA gerencial", value: ebitda, total: true },
+    { id: "depreciacao", label: "(−) Depreciação e amortização", value: -v("depreciacao") },
+    { id: "resultado_operacional", label: "(=) Resultado operacional", value: resultadoOperacional, total: true },
+    { id: "resultado_financeiro", label: "(+/−) Resultado financeiro", value: v("resultado_financeiro") },
+    { id: "tributos_lucro", label: "(−) Tributos sobre o lucro", value: -v("tributos_lucro") },
+    { id: "resultado_liquido", label: "(=) Resultado líquido", value: resultadoLiquido, total: true, final: true },
+  ];
+  return {
+    rows,
+    receitaBruta,
+    receitaLiquida,
+    lucroBruto,
+    ebitda,
+    resultadoLiquido,
+    custosFixos,
+    indicators: {
+      margemBruta: ratio(lucroBruto),
+      margemLiquida: ratio(resultadoLiquido),
+      margemEbitda: ratio(ebitda),
+      cmvSobreReceita: ratio(v("cmv")),
+      margemContribuicao: mcPercent,
+      pontoEquilibrio: mcPercent && mcPercent > 0 ? round2(custosFixos / mcPercent) : null,
+    },
+  };
+}
+
+/* ---------- Exportação ---------- */
+
+/** Célula de CSV segura: aspas e proteção contra fórmulas (=, +, -, @). */
+export function csvCell(value) {
+  if (value === null || value === undefined) return "";
+  let s = typeof value === "number" ? String(value).replace(".", ",") : String(value);
+  if (typeof value !== "number" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export function toCsv(columns, rows) {
+  const head = columns.map((c) => csvCell(c.label)).join(";");
+  const body = rows.map((r) => columns.map((c) => csvCell(r[c.key])).join(";"));
+  return "﻿" + [head, ...body].join("\r\n");
+}

@@ -1,12 +1,8 @@
 // App: tema, sessão, rotas e o "casco" (menu lateral, barra de cima e navegação inferior).
 import AccountBalanceWalletRounded from "@mui/icons-material/AccountBalanceWalletRounded";
 import AddRounded from "@mui/icons-material/AddRounded";
-import BusinessRounded from "@mui/icons-material/BusinessRounded";
 import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
-import CategoryRounded from "@mui/icons-material/CategoryRounded";
-import CheckRounded from "@mui/icons-material/CheckRounded";
 import DocumentScannerRounded from "@mui/icons-material/DocumentScannerRounded";
-import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import InsertChartRounded from "@mui/icons-material/InsertChartRounded";
 import Inventory2Rounded from "@mui/icons-material/Inventory2Rounded";
 import LocalShippingRounded from "@mui/icons-material/LocalShippingRounded";
@@ -28,7 +24,6 @@ import BottomNavigationAction from "@mui/material/BottomNavigationAction";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
-import Chip from "@mui/material/Chip";
 import CssBaseline from "@mui/material/CssBaseline";
 import Dialog from "@mui/material/Dialog";
 import Divider from "@mui/material/Divider";
@@ -40,7 +35,6 @@ import List from "@mui/material/List";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
@@ -54,10 +48,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api } from "./api";
 import { AuthRoutes } from "./AuthPages";
-import { Dashboard, ModulePage } from "./Dashboard";
-import { Onboarding } from "./Onboarding";
+import { Calendar } from "./Calendar";
+import { Dashboard } from "./Dashboard";
+import { Finance } from "./Finance";
+import { NoCompany } from "./Onboarding";
+import { Products } from "./Products";
 import { Profile } from "./Profile";
+import { Purchases } from "./Purchases";
+import { Reports } from "./Reports";
 import { Settings } from "./Settings";
+import { Stock } from "./Stock";
+import { Suppliers } from "./Suppliers";
 import { can, formatDateTime, initials, NAV_ITEMS, ROLE_LABELS } from "./shared";
 import { theme } from "./theme";
 import { Loading, ThemeToggle, ToastProvider } from "./ui";
@@ -128,8 +129,7 @@ function AppRoutes() {
     const next = location.pathname === "/" || location.pathname === "/inicio" ? "" : `?next=${encodeURIComponent(location.pathname + location.search)}`;
     return <Navigate to={`/entrar${next}`} replace />;
   }
-  if (location.pathname === "/onboarding") return hasCompany ? <Navigate to="/inicio" replace /> : <Onboarding mode="onboarding" />;
-  if (!hasCompany) return <Navigate to="/onboarding" replace />;
+  if (!hasCompany) return <NoCompany />;
 
   return (
     <AppShell>
@@ -138,8 +138,14 @@ function AppRoutes() {
         <Route path="/inicio" element={<Dashboard />} />
         <Route path="/configuracoes/*" element={<Settings />} />
         <Route path="/perfil" element={<Profile />} />
-        <Route path="/empresas/nova" element={<Onboarding mode="nova" />} />
-        <Route path="/:modulo" element={<ModulePage />} />
+        <Route path="/fornecedores/*" element={<Suppliers />} />
+        <Route path="/financeiro/*" element={<Finance />} />
+        <Route path="/calendario" element={<Calendar />} />
+        <Route path="/compras/*" element={<Purchases />} />
+        <Route path="/produtos/*" element={<Products />} />
+        <Route path="/estoque/*" element={<Stock />} />
+        <Route path="/relatorios/*" element={<Reports />} />
+        <Route path="/onboarding" element={<Navigate to="/inicio" replace />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppShell>
@@ -196,7 +202,6 @@ function NavList({ items, pathname, onNavigate }) {
           >
             <ListItemIcon sx={{ minWidth: 40 }}>{ICONS[item.key]}</ListItemIcon>
             <ListItemText primary={item.label} slotProps={{ primary: { sx: { fontWeight: "inherit", fontSize: 15 } } }} />
-            {item.phase > 1 && <Chip label={`Fase ${item.phase}`} size="small" variant="outlined" sx={{ height: 22, fontSize: 11 }} />}
           </ListItemButton>
         );
       })}
@@ -218,7 +223,7 @@ function AppShell({ children }) {
     if (["light", "dark", "system"].includes(savedTheme)) setMode(savedTheme);
   }, [savedTheme, setMode]);
 
-  const items = NAV_ITEMS.filter((i) => !i.module || can(role, i.module));
+  const items = NAV_ITEMS.filter((i) => !i.module || can(role, i.module) || (i.key === "relatorios" && can(role, "estoque")));
   const bottomKeys = BOTTOM_PREFERENCE.filter((k) => items.some((i) => i.key === k)).slice(0, 4);
   const bottomItems = bottomKeys.map((k) => items.find((i) => i.key === k));
   const bottomValue = bottomItems.find((i) => isActive(pathname, i.href))?.key ?? "mais";
@@ -228,6 +233,7 @@ function AppShell({ children }) {
     <Box sx={{ minHeight: "100dvh", bgcolor: "background.default" }}>
       <Box
         component="aside"
+        className="no-print"
         sx={{
           display: { xs: "none", md: "flex" },
           flexDirection: "column",
@@ -247,9 +253,10 @@ function AppShell({ children }) {
         </Box>
       </Box>
 
-      <Box sx={{ ml: { md: `${SIDEBAR}px` }, minWidth: 0 }}>
+      <Box className="app-content" sx={{ ml: { md: `${SIDEBAR}px` }, minWidth: 0 }}>
         <Box
           component="header"
+          className="no-print"
           sx={{ position: "sticky", top: 0, zIndex: (t) => t.zIndex.appBar, bgcolor: "background.default", borderBottom: 1, borderColor: "divider", pt: "env(safe-area-inset-top)" }}
         >
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", height: 64, px: { xs: 1, sm: 2, md: 3 } }}>
@@ -276,6 +283,7 @@ function AppShell({ children }) {
 
       <Paper
         elevation={0}
+        className="no-print"
         sx={{ display: { xs: "block", md: "none" }, position: "fixed", left: 0, right: 0, bottom: 0, zIndex: (t) => t.zIndex.appBar, borderTop: 1, borderColor: "divider", pb: "env(safe-area-inset-bottom)" }}
       >
         <BottomNavigation showLabels value={bottomValue} sx={{ height: 72, bgcolor: "background.paper" }}>
@@ -348,77 +356,46 @@ function AppShell({ children }) {
   );
 }
 
+/** Empresa (sistema de uma empresa só): nome e logo; leva às configurações. */
 function CompanySwitcher({ compact }) {
-  const { me, refresh } = useSession();
-  const navigate = useNavigate();
-  const [anchor, setAnchor] = useState(null);
+  const { me } = useSession();
   const active = me.company;
-
-  async function choose(id) {
-    setAnchor(null);
-    if (id === active.id) return;
-    await api("/api/companies?action=switch", { body: { companyId: id } });
-    await refresh();
-    navigate("/inicio");
-  }
-
+  const canSettings = can(me.role, "empresa");
   return (
-    <>
-      <ButtonBase
-        onClick={(e) => setAnchor(e.currentTarget)}
-        aria-label="Trocar empresa"
-        sx={{ borderRadius: 3, px: 1, py: 0.75, gap: 1.25, justifyContent: "flex-start", textAlign: "left", minWidth: 0, maxWidth: "100%", width: compact ? "auto" : "100%" }}
-      >
-        <Avatar src={active.logoUrl ?? undefined} variant="rounded" sx={{ width: compact ? 32 : 40, height: compact ? 32 : 40, bgcolor: "primary.main", fontSize: 15 }}>
-          {initials(active.tradeName)}
-        </Avatar>
-        <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography noWrap sx={{ fontWeight: 650, fontSize: compact ? 15 : 16, lineHeight: 1.25 }}>
-            {active.tradeName}
+    <ButtonBase
+      component={canSettings ? Link : "div"}
+      to={canSettings ? "/configuracoes" : undefined}
+      aria-label={active.tradeName}
+      sx={{ borderRadius: 3, px: 1, py: 0.75, gap: 1.25, justifyContent: "flex-start", textAlign: "left", minWidth: 0, maxWidth: "100%", width: compact ? "auto" : "100%", color: "inherit" }}
+    >
+      <Avatar src={active.logoUrl ?? undefined} variant="rounded" sx={{ width: compact ? 32 : 40, height: compact ? 32 : 40, bgcolor: "primary.main", fontSize: 15 }}>
+        {initials(active.tradeName)}
+      </Avatar>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography noWrap sx={{ fontWeight: 650, fontSize: compact ? 15 : 16, lineHeight: 1.25 }}>
+          {active.tradeName}
+        </Typography>
+        {!compact && (
+          <Typography noWrap variant="caption" color="text.secondary" component="div">
+            {ROLE_LABELS[active.role]}
           </Typography>
-          {!compact && (
-            <Typography noWrap variant="caption" color="text.secondary" component="div">
-              {ROLE_LABELS[active.role]}
-            </Typography>
-          )}
-        </Box>
-        <ExpandMoreRounded fontSize="small" sx={{ color: "text.secondary", flexShrink: 0 }} />
-      </ButtonBase>
-      <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)} slotProps={{ paper: { sx: { minWidth: 280 } } }}>
-        <ListSubheader sx={{ lineHeight: "36px" }}>Suas empresas</ListSubheader>
-        {me.companies.map((c) => (
-          <MenuItem key={c.id} selected={c.id === active.id} onClick={() => choose(c.id)}>
-            <ListItemIcon>
-              <Avatar src={c.logoUrl ?? undefined} variant="rounded" sx={{ width: 28, height: 28, fontSize: 12, bgcolor: "primary.main" }}>
-                {initials(c.tradeName)}
-              </Avatar>
-            </ListItemIcon>
-            <ListItemText primary={c.tradeName} secondary={ROLE_LABELS[c.role]} />
-            {c.id === active.id && <CheckRounded fontSize="small" color="primary" sx={{ ml: 1 }} />}
-          </MenuItem>
-        ))}
-        <Divider />
-        <MenuItem component={Link} to="/empresas/nova" onClick={() => setAnchor(null)}>
-          <ListItemIcon>
-            <AddRounded />
-          </ListItemIcon>
-          Criar outra empresa
-        </MenuItem>
-      </Menu>
-    </>
+        )}
+      </Box>
+    </ButtonBase>
   );
 }
 
 function QuickCreate({ role }) {
   const [anchor, setAnchor] = useState(null);
   const actions = [
+    ...(can(role, "estoque", "write") ? [{ label: "Escanear código", icon: <DocumentScannerRounded />, to: "/estoque/leitor" }] : []),
+    ...(can(role, "financeiro", "write") ? [{ label: "Despesa", icon: <ReceiptLongRounded />, to: "/financeiro/novo?tipo=despesa" }] : []),
+    ...(can(role, "financeiro", "write") ? [{ label: "Receita", icon: <AccountBalanceWalletRounded />, to: "/financeiro/novo?tipo=receita" }] : []),
+    ...(can(role, "compras", "write") ? [{ label: "Compra", icon: <ShoppingCartRounded />, to: "/compras/nova" }] : []),
+    ...(can(role, "produtos", "write") ? [{ label: "Produto", icon: <Inventory2Rounded />, to: "/produtos/novo" }] : []),
+    ...(can(role, "fornecedores", "write") ? [{ label: "Fornecedor", icon: <LocalShippingRounded />, to: "/fornecedores/novo" }] : []),
+    ...(can(role, "calendario", "write") ? [{ label: "Lembrete", icon: <CalendarMonthRounded />, to: "/calendario" }] : []),
     ...(can(role, "usuarios", "write") ? [{ label: "Convidar usuário", icon: <PersonAddRounded />, to: "/configuracoes/usuarios?convidar=1" }] : []),
-    ...(can(role, "categorias", "write") ? [{ label: "Nova categoria", icon: <CategoryRounded />, to: "/configuracoes/categorias?nova=1" }] : []),
-    { label: "Nova empresa", icon: <BusinessRounded />, to: "/empresas/nova" },
-    ...(can(role, "financeiro", "write") ? [{ label: "Registrar despesa", icon: <ReceiptLongRounded />, phase: 2 }] : []),
-    ...(can(role, "compras", "write") ? [{ label: "Registrar compra", icon: <ShoppingCartRounded />, phase: 3 }] : []),
-    ...(can(role, "produtos", "write") ? [{ label: "Cadastrar produto", icon: <Inventory2Rounded />, phase: 3 }] : []),
-    ...(can(role, "estoque", "write") ? [{ label: "Escanear código", icon: <DocumentScannerRounded />, phase: 3 }] : []),
   ];
   return (
     <>
@@ -435,20 +412,12 @@ function QuickCreate({ role }) {
         <AddRounded />
       </IconButton>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)} slotProps={{ paper: { sx: { minWidth: 260 } } }}>
-        {actions.map((a) =>
-          a.to ? (
-            <MenuItem key={a.label} component={Link} to={a.to} onClick={() => setAnchor(null)}>
-              <ListItemIcon>{a.icon}</ListItemIcon>
-              {a.label}
-            </MenuItem>
-          ) : (
-            <MenuItem key={a.label} disabled>
-              <ListItemIcon>{a.icon}</ListItemIcon>
-              <ListItemText primary={a.label} />
-              <Chip size="small" label={`Fase ${a.phase}`} sx={{ ml: 1 }} />
-            </MenuItem>
-          ),
-        )}
+        {actions.map((a) => (
+          <MenuItem key={a.label} component={Link} to={a.to} onClick={() => setAnchor(null)}>
+            <ListItemIcon>{a.icon}</ListItemIcon>
+            {a.label}
+          </MenuItem>
+        ))}
       </Menu>
     </>
   );
@@ -611,16 +580,37 @@ const normalize = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""
 
 function SearchDialog({ open, onClose, role }) {
   const [query, setQuery] = useState("");
+  const [remote, setRemote] = useState([]);
   const navigate = useNavigate();
   const destinations = useMemo(() => {
     const list = NAV_ITEMS.filter((i) => !i.module || can(role, i.module)).map((i) => ({ label: i.label, href: i.href, hint: i.description }));
-    list.push({ label: "Dados da empresa", href: "/configuracoes", hint: "Configurações" });
+    if (can(role, "empresa")) list.push({ label: "Dados da empresa", href: "/configuracoes", hint: "Configurações" });
     if (can(role, "usuarios")) list.push({ label: "Usuários e convites", href: "/configuracoes/usuarios", hint: "Configurações" });
     list.push({ label: "Categorias", href: "/configuracoes/categorias", hint: "Configurações" });
+    if (can(role, "estoque", "write")) list.push({ label: "Leitor de código", href: "/estoque/leitor", hint: "Estoque" });
+    if (can(role, "financeiro")) list.push({ label: "Fluxo de caixa", href: "/financeiro?aba=fluxo", hint: "Financeiro" });
     list.push({ label: "Meu perfil", href: "/perfil", hint: "Foto, senha, tema e sessões" });
     return list;
   }, [role]);
-  const results = destinations.filter((d) => normalize(`${d.label} ${d.hint}`).includes(normalize(query.trim())));
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setRemote([]);
+      return;
+    }
+    let active = true;
+    const t = setTimeout(() => {
+      api(`/api/catalog?action=search&q=${encodeURIComponent(q)}`)
+        .then((d) => active && setRemote(d.results.map((r) => ({ label: r.title, href: r.href, hint: [r.type, r.hint].filter(Boolean).join(" · ") }))))
+        .catch(() => {});
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [query]);
+  const pages = destinations.filter((d) => normalize(`${d.label} ${d.hint}`).includes(normalize(query.trim())));
+  const results = [...remote, ...pages];
   const go = (href) => {
     onClose();
     setQuery("");
@@ -631,7 +621,7 @@ function SearchDialog({ open, onClose, role }) {
       <Box sx={{ p: 2 }}>
         <TextField
           autoFocus
-          placeholder="Para onde você quer ir?"
+          placeholder="Buscar fornecedor, produto, lançamento, pedido ou página"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && results[0] && go(results[0].href)}
@@ -646,7 +636,7 @@ function SearchDialog({ open, onClose, role }) {
         ))}
         {results.length === 0 && (
           <Typography color="text.secondary" sx={{ p: 3, textAlign: "center" }}>
-            Nenhum resultado. A busca por fornecedores, produtos e lançamentos chega junto com esses módulos.
+            Nenhum resultado.
           </Typography>
         )}
       </List>

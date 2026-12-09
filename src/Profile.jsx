@@ -219,62 +219,12 @@ function SessionsSection() {
   );
 }
 
-function CompaniesSection() {
-  const { me, refresh } = useSession();
-  const navigate = useNavigate();
-  const [pending, setPending] = useState(false);
-
-  async function choose(id) {
-    setPending(true);
-    await api("/api/companies?action=switch", { body: { companyId: id } }).catch(() => {});
-    await refresh();
-    navigate("/inicio");
-  }
-
-  return (
-    <FormSection
-      title="Empresas"
-      description="Empresas às quais você tem acesso."
-      footer={
-        <Button variant="outlined" component={Link} to="/empresas/nova">
-          Criar outra empresa
-        </Button>
-      }
-    >
-      <Stack divider={<Divider />}>
-        {me.companies.map((c) => (
-          <Stack key={c.id} direction="row" spacing={2} sx={{ py: 1.25, alignItems: "center" }}>
-            <Avatar variant="rounded" src={c.logoUrl ?? undefined} sx={{ bgcolor: "primary.main", width: 36, height: 36, fontSize: 14 }}>
-              {initials(c.tradeName)}
-            </Avatar>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography noWrap sx={{ fontWeight: 600 }}>
-                {c.tradeName}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {ROLE_LABELS[c.role]}
-              </Typography>
-            </Box>
-            {c.id === me.company.id ? (
-              <Chip size="small" label="Ativa" />
-            ) : (
-              <Button size="small" disabled={pending} onClick={() => choose(c.id)}>
-                Acessar
-              </Button>
-            )}
-          </Stack>
-        ))}
-      </Stack>
-    </FormSection>
-  );
-}
-
 export function Profile() {
   const { refresh } = useSession();
   const navigate = useNavigate();
   return (
     <>
-      <PageHeader title="Meu perfil" subtitle="Seus dados, aparência, segurança e empresas." />
+      <PageHeader title="Meu perfil" subtitle="Seus dados, aparência e segurança." />
       <Stack spacing={2}>
         <PersonalForm />
         <FormSection title="Aparência" description="Escolha o tema claro, escuro ou automático (segue o aparelho).">
@@ -284,7 +234,6 @@ export function Profile() {
         </FormSection>
         <PasswordForm />
         <SessionsSection />
-        <CompaniesSection />
         <Button color="inherit" startIcon={<LogoutRounded />} onClick={() => signOut(navigate, refresh)} sx={{ alignSelf: "flex-start" }}>
           Sair desta conta
         </Button>

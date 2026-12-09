@@ -124,7 +124,7 @@ function Submit({ pending, children }) {
 const linkSx = { textAlign: "center", "& a": { color: "primary.main", fontWeight: 600 } };
 
 function SignIn() {
-  const { refresh } = useSession();
+  const { refresh, me } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get("next"));
@@ -168,19 +168,27 @@ function SignIn() {
           </Button>
         </Stack>
         <Submit pending={pending}>Entrar</Submit>
-        <Typography variant="body2" sx={linkSx}>
-          Ainda não tem conta? <Link to={`/criar-conta${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}>Criar conta</Link>
-        </Typography>
+        {(me?.signupOpen || next.startsWith("/convite/")) && (
+          <Typography variant="body2" sx={linkSx}>
+            {me?.signupOpen ? "Primeiro acesso?" : "Ainda não tem conta?"}{" "}
+            <Link to={`/criar-conta${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}>{me?.signupOpen ? "Criar a conta do responsável" : "Criar conta"}</Link>
+          </Typography>
+        )}
+        {!me?.signupOpen && !next.startsWith("/convite/") && (
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
+            Novos acessos são feitos por convite do responsável.
+          </Typography>
+        )}
       </Stack>
     </form>
   );
 }
 
 function SignUp() {
-  const { refresh } = useSession();
+  const { refresh, me } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const next = safeNext(params.get("next"), "/onboarding");
+  const next = safeNext(params.get("next"), "/inicio");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(null);
   const [fields, setFields] = useState({});
@@ -217,7 +225,10 @@ function SignUp() {
 
   return (
     <form onSubmit={onSubmit} noValidate>
-      <Header title="Criar conta" subtitle="Comece a organizar fornecedores, contas e estoque em um só lugar." />
+      <Header
+        title={me?.signupOpen ? "Primeiro acesso" : "Criar conta"}
+        subtitle={me?.signupOpen ? "Esta será a conta do proprietário, com acesso total. Os dados da empresa você completa depois em Configurações." : "Crie sua conta para entrar na equipe com o convite que recebeu."}
+      />
       <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
         <TextField name="name" label="Seu nome" autoComplete="name" required error={!!fields.name} helperText={fields.name} />
@@ -236,7 +247,7 @@ function SignUp() {
 function VerifyNotice() {
   const [params] = useSearchParams();
   const email = params.get("email") ?? "";
-  const next = safeNext(params.get("next"), "/onboarding");
+  const next = safeNext(params.get("next"), "/inicio");
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState(null);
   async function resend() {
@@ -286,7 +297,7 @@ function Verify() {
     api("/api/auth?action=verify", { body: { token: params.get("token") } })
       .then(async () => {
         await refresh();
-        navigate(safeNext(params.get("next"), "/onboarding"), { replace: true });
+        navigate(safeNext(params.get("next"), "/inicio"), { replace: true });
       })
       .catch((err) => setError(err.message));
   }, [params, navigate, refresh]);

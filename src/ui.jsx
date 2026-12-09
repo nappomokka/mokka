@@ -2,6 +2,9 @@
 import DarkModeRounded from "@mui/icons-material/DarkModeRounded";
 import LightModeRounded from "@mui/icons-material/LightModeRounded";
 import LockRounded from "@mui/icons-material/LockRounded";
+import AttachFileRounded from "@mui/icons-material/AttachFileRounded";
+import CalendarTodayRounded from "@mui/icons-material/CalendarTodayRounded";
+import CloseRounded from "@mui/icons-material/CloseRounded";
 import PhotoCameraRounded from "@mui/icons-material/PhotoCameraRounded";
 import SettingsBrightnessRounded from "@mui/icons-material/SettingsBrightnessRounded";
 import Alert from "@mui/material/Alert";
@@ -10,16 +13,33 @@ import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
+import ButtonBase from "@mui/material/ButtonBase";
+import Chip from "@mui/material/Chip";
 import CircularProgress from "@mui/material/CircularProgress";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import Divider from "@mui/material/Divider";
+import IconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
+import MenuItem from "@mui/material/MenuItem";
 import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import TextField from "@mui/material/TextField";
 import { useColorScheme } from "@mui/material/styles";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "./api";
+import { addDays, brToIso, formatDate, formatMoney, isoToBr, maskDate, maskMoney, monthEnd, monthStart, toCsv } from "./shared";
 
 /* ---------- Avisos rápidos ---------- */
 
@@ -202,7 +222,7 @@ export function ThemeToggle() {
 
 /* ---------- Envio de imagem (logo e foto) ---------- */
 
-async function shrink(file, max = 512) {
+export async function shrink(file, max = 512) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
@@ -301,4 +321,516 @@ export function SetupNotice() {
       )}
     </Alert>
   );
+}
+
+/* ================================================================== */
+/* Componentes das fases 2 a 4                                         */
+/* ================================================================== */
+
+export const newKey = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+
+/* ---------- Listas para formulários (fornecedores, produtos, categorias, contas, locais) ---------- */
+
+let optionsCache = null;
+let optionsPromise = null;
+const optionsListeners = new Set();
+
+export function reloadOptions() {
+  optionsPromise = api("/api/catalog?action=options").then((d) => {
+    optionsCache = d;
+    optionsListeners.forEach((fn) => fn(d));
+    return d;
+  });
+  return optionsPromise;
+}
+
+export function useOptions() {
+  const [data, setData] = useState(optionsCache);
+  useEffect(() => {
+    optionsListeners.add(setData);
+    if (!optionsCache && !optionsPromise) reloadOptions().catch(() => {});
+    else if (optionsCache) setData(optionsCache);
+    return () => optionsListeners.delete(setData);
+  }, []);
+  return data;
+}
+
+/** Categorias de um tipo com subcategorias logo abaixo da principal. */
+export function categoryOptions(options, kind, { includeInactive = false } = {}) {
+  const list = (options?.categories ?? []).filter((c) => c.kind === kind && (includeInactive || c.isActive));
+  const out = [];
+  for (const top of list.filter((c) => !c.parentId)) {
+    out.push({ id: top.id, label: top.name, depth: 0, dreLine: top.dreLine });
+    for (const child of list.filter((c) => c.parentId === top.id)) out.push({ id: child.id, label: child.name, depth: 1, dreLine: child.dreLine });
+  }
+  return out;
+}
+
+/* ---------- Campos ---------- */
+
+/** Data sempre em dd/mm/aaaa (nunca o campo nativo). value/onChange usam aaaa-mm-dd. */
+export function DateField({ value, onChange, label, error, helperText, required, disabled, size, sx }) {
+  const [text, setText] = useState(isoToBr(value));
+  const [touched, setTouched] = useState(false);
+  useEffect(() => {
+    setText((t) => (brToIso(t) === value ? t : isoToBr(value)));
+  }, [value]);
+  const invalid = touched && text.length > 0 && !brToIso(text);
+  return (
+    <TextField
+      label={label}
+      value={text}
+      required={required}
+      disabled={disabled}
+      size={size}
+      sx={sx}
+      placeholder="dd/mm/aaaa"
+      onChange={(e) => {
+        const t = maskDate(e.target.value);
+        setText(t);
+        const iso = brToIso(t);
+        if (iso) onChange(iso);
+        else if (!t) onChange("");
+      }}
+      onBlur={() => setTouched(true)}
+      error={Boolean(error) || invalid}
+      helperText={error || (invalid ? "Data inválida" : helperText)}
+      slotProps={{
+        htmlInput: { inputMode: "numeric", maxLength: 10 },
+        input: { endAdornment: <InputAdornment position="end"><CalendarTodayRounded fontSize="small" sx={{ color: "text.disabled" }} /></InputAdornment> },
+      }}
+    />
+  );
+}
+
+/** Dinheiro: digita só números, vira 1.234,56. value é texto ("1.234,56"). */
+export function MoneyField({ value, onChange, label, error, helperText, required, disabled, size, sx, autoFocus }) {
+  return (
+    <TextField
+      label={label}
+      value={value ?? ""}
+      required={required}
+      disabled={disabled}
+      size={size}
+      sx={sx}
+      autoFocus={autoFocus}
+      onChange={(e) => onChange(maskMoney(e.target.value))}
+      error={Boolean(error)}
+      helperText={error || helperText}
+      slotProps={{
+        htmlInput: { inputMode: "numeric" },
+        input: { startAdornment: <InputAdornment position="start">R$</InputAdornment> },
+      }}
+    />
+  );
+}
+
+/** Quantidade com vírgula decimal. */
+export function QtyField({ value, onChange, label, error, helperText, unit, required, size, sx, autoFocus, disabled }) {
+  return (
+    <TextField
+      label={label}
+      value={value ?? ""}
+      required={required}
+      size={size}
+      sx={sx}
+      autoFocus={autoFocus}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value.replace(/[^\d,]/g, "").replace(/(,.*),/g, "$1"))}
+      error={Boolean(error)}
+      helperText={error || helperText}
+      slotProps={{
+        htmlInput: { inputMode: "decimal" },
+        input: unit ? { endAdornment: <InputAdornment position="end">{unit}</InputAdornment> } : undefined,
+      }}
+    />
+  );
+}
+
+export const qtyInput = (n) => (n === null || n === undefined || n === "" ? "" : String(n).replace(".", ","));
+
+/* ---------- Exibição ---------- */
+
+export function Money({ value, color, strong, sx }) {
+  const n = Number(value ?? 0);
+  return (
+    <Box component="span" sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", fontWeight: strong ? 650 : undefined, color, ...sx }}>
+      {formatMoney(n)}
+    </Box>
+  );
+}
+
+export function StatusChip({ status, map }) {
+  const s = map[status] ?? { label: status, color: "default" };
+  return <Chip size="small" label={s.label} color={s.color} variant={s.color === "default" ? "outlined" : "filled"} sx={{ fontWeight: 600 }} />;
+}
+
+/** Indicador do painel. */
+export function Stat({ label, value, hint, tone, onClick, icon }) {
+  const content = (
+    <Box sx={{ p: { xs: 1.75, sm: 2.25 }, height: "100%" }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center", color: "text.secondary" }}>
+        {icon}
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+          {label}
+        </Typography>
+      </Stack>
+      <Typography sx={{ fontSize: { xs: 19, sm: 21, xl: 23 }, fontWeight: 700, mt: 0.75, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.01em", wordBreak: "break-word", color: tone ? `${tone}.main` : "text.primary" }}>
+        {value}
+      </Typography>
+      {hint && (
+        <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.25 }}>
+          {hint}
+        </Typography>
+      )}
+    </Box>
+  );
+  return <Card sx={{ height: "100%" }}>{onClick ? <ButtonBase onClick={onClick} sx={{ display: "block", width: "100%", height: "100%", textAlign: "left" }}>{content}</ButtonBase> : content}</Card>;
+}
+
+export function StatGrid({ children, min = 200 }) {
+  return <Box sx={{ display: "grid", gap: { xs: 1.25, sm: 2 }, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: `repeat(auto-fill, minmax(${min}px, 1fr))` } }}>{children}</Box>;
+}
+
+/**
+ * Tabela no desktop, lista de cartões no celular.
+ * columns: [{ key, label, align, render(row), width, hideOnMobile }]
+ */
+export function DataTable({ columns, rows, onRowClick, getKey = (r) => r.id, empty, mobile, dense, footer }) {
+  if (!rows.length) return <Card>{empty ?? <EmptyState title="Nada por aqui" description="Nenhum registro encontrado com estes filtros." />}</Card>;
+  return (
+    <>
+      <Card sx={{ display: { xs: mobile ? "none" : "block", md: "block" }, overflowX: "auto" }}>
+        <Table size={dense ? "small" : "medium"} sx={{ minWidth: 640 }}>
+          <TableHead>
+            <TableRow>
+              {columns.map((c) => (
+                <TableCell key={c.key} align={c.align} sx={{ fontWeight: 650, color: "text.secondary", whiteSpace: "nowrap", width: c.width }}>
+                  {c.label}
+                </TableCell>
+              ))}
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow
+                key={getKey(r)}
+                hover={Boolean(onRowClick)}
+                onClick={onRowClick ? () => onRowClick(r) : undefined}
+                sx={{ cursor: onRowClick ? "pointer" : undefined, "&:last-child td": { borderBottom: footer ? undefined : 0 } }}
+              >
+                {columns.map((c) => (
+                  <TableCell key={c.key} align={c.align} sx={{ whiteSpace: c.wrap ? "normal" : "nowrap" }}>
+                    {c.render ? c.render(r) : r[c.key]}
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+            {footer && (
+              <TableRow>
+                {columns.map((c) => (
+                  <TableCell key={c.key} align={c.align} sx={{ fontWeight: 700, borderBottom: 0 }}>
+                    {footer[c.key] ?? ""}
+                  </TableCell>
+                ))}
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </Card>
+      {mobile && (
+        <Card sx={{ display: { xs: "block", md: "none" } }}>
+          {rows.map((r, i) => (
+            <Box key={getKey(r)}>
+              {i > 0 && <Divider />}
+              <ButtonBase
+                component="div"
+                onClick={onRowClick ? () => onRowClick(r) : undefined}
+                disabled={!onRowClick}
+                sx={{ display: "block", width: "100%", textAlign: "left", px: 2, py: 1.5 }}
+              >
+                {mobile(r)}
+              </ButtonBase>
+            </Box>
+          ))}
+          {footer?.mobile && (
+            <>
+              <Divider />
+              <Box sx={{ px: 2, py: 1.5, fontWeight: 700 }}>{footer.mobile}</Box>
+            </>
+          )}
+        </Card>
+      )}
+    </>
+  );
+}
+
+/** Linha de cartão no celular: título, detalhe e valor à direita. */
+export function MobileRow({ title, subtitle, right, below, chip }) {
+  return (
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography noWrap sx={{ fontWeight: 600 }}>
+          {title}
+        </Typography>
+        {subtitle && (
+          <Typography noWrap variant="body2" color="text.secondary">
+            {subtitle}
+          </Typography>
+        )}
+        {below}
+      </Box>
+      <Stack spacing={0.5} sx={{ alignItems: "flex-end", flexShrink: 0 }}>
+        {right}
+        {chip}
+      </Stack>
+    </Stack>
+  );
+}
+
+/* ---------- Período ---------- */
+
+export function periodPreset(preset, today) {
+  const m0 = monthStart(today);
+  if (preset === "mes") return { from: m0, to: monthEnd(today) };
+  if (preset === "mes_passado") {
+    const prev = monthStart(addDays(m0, -1));
+    return { from: prev, to: monthEnd(prev) };
+  }
+  const month = Number(today.slice(5, 7));
+  const year = today.slice(0, 4);
+  if (preset === "trimestre") {
+    const q = Math.floor((month - 1) / 3) * 3 + 1;
+    const from = `${year}-${String(q).padStart(2, "0")}-01`;
+    return { from, to: monthEnd(`${year}-${String(q + 2).padStart(2, "0")}-01`) };
+  }
+  if (preset === "semestre") return month <= 6 ? { from: `${year}-01-01`, to: `${year}-06-30` } : { from: `${year}-07-01`, to: `${year}-12-31` };
+  if (preset === "ano") return { from: `${year}-01-01`, to: `${year}-12-31` };
+  if (preset === "30d") return { from: addDays(today, -29), to: today };
+  return null;
+}
+
+export const PERIOD_LABELS = { mes: "Este mês", mes_passado: "Mês passado", trimestre: "Trimestre", semestre: "Semestre", ano: "Ano", custom: "Personalizado" };
+
+export function PeriodFilter({ value, onChange, today, presets = ["mes", "mes_passado", "trimestre", "semestre", "ano", "custom"] }) {
+  const [preset, setPreset] = useState(value.preset ?? "mes");
+  return (
+    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "center" }, flexWrap: "wrap" }}>
+      <TextField
+        select
+        size="small"
+        label="Período"
+        value={preset}
+        sx={{ width: { xs: "100%", sm: 190 } }}
+        onChange={(e) => {
+          const p = e.target.value;
+          setPreset(p);
+          if (p !== "custom") onChange({ preset: p, ...periodPreset(p, today) });
+          else onChange({ ...value, preset: "custom" });
+        }}
+      >
+        {presets.map((p) => (
+          <MenuItem key={p} value={p}>
+            {PERIOD_LABELS[p]}
+          </MenuItem>
+        ))}
+      </TextField>
+      {preset === "custom" ? (
+        <Stack direction="row" spacing={1}>
+          <DateField size="small" label="De" value={value.from} onChange={(from) => from && onChange({ ...value, preset, from })} sx={{ width: { xs: "100%", sm: 170 } }} />
+          <DateField size="small" label="Até" value={value.to} onChange={(to) => to && onChange({ ...value, preset, to })} sx={{ width: { xs: "100%", sm: 170 } }} />
+        </Stack>
+      ) : (
+        <Typography variant="body2" color="text.secondary">
+          {formatDate(value.from)} a {formatDate(value.to)}
+        </Typography>
+      )}
+    </Stack>
+  );
+}
+
+/* ---------- Confirmação ---------- */
+
+export function ConfirmDialog({ open, title, description, confirmLabel = "Confirmar", color = "primary", onConfirm, onClose, children, loading }) {
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle>{title}</DialogTitle>
+      <DialogContent>
+        {description && <Typography color="text.secondary">{description}</Typography>}
+        {children}
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose}>Voltar</Button>
+        <Button variant="contained" color={color} onClick={onConfirm} disabled={loading}>
+          {loading ? "Aguarde…" : confirmLabel}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/** Executa uma ação da API com aviso de sucesso/erro. */
+export function useAction() {
+  const toast = useToast();
+  const [pending, setPending] = useState(false);
+  const run = useCallback(
+    async (path, body, { onDone, silent } = {}) => {
+      setPending(true);
+      try {
+        const res = await api(path, { body });
+        if (!silent && res.message) toast({ message: res.message });
+        await onDone?.(res);
+        return res;
+      } catch (error) {
+        toast({ message: error.message, severity: "error" });
+        throw error;
+      } finally {
+        setPending(false);
+      }
+    },
+    [toast],
+  );
+  return { run, pending };
+}
+
+/* ---------- Anexos ---------- */
+
+export function Attachments({ entity, entityId, items, onChange, canEdit }) {
+  const input = useRef(null);
+  const toast = useToast();
+  const [pending, setPending] = useState(false);
+  async function upload(file) {
+    setPending(true);
+    try {
+      let send = file;
+      if (file.type.startsWith("image/") && file.size > 1_500_000) {
+        const blob = await shrink(file, 2000).catch(() => file);
+        send = new File([blob], file.name.replace(/\.\w+$/, ".webp"), { type: blob.type || file.type });
+      }
+      const form = new FormData();
+      form.set("file", send);
+      const res = await api(`/api/file?action=attach&entity=${entity}&id=${entityId}`, { form });
+      toast({ message: res.message });
+      onChange();
+    } catch (e) {
+      toast({ message: e.message, severity: "error" });
+    }
+    setPending(false);
+  }
+  async function remove(id) {
+    try {
+      await api("/api/file?action=detach", { body: { id } });
+      onChange();
+    } catch (e) {
+      toast({ message: e.message, severity: "error" });
+    }
+  }
+  return (
+    <Stack spacing={1}>
+      {items.length === 0 && (
+        <Typography variant="body2" color="text.secondary">
+          Nenhum documento anexado.
+        </Typography>
+      )}
+      {items.map((a) => (
+        <Stack key={a.id} direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <AttachFileRounded fontSize="small" sx={{ color: "text.secondary" }} />
+          <Typography component="a" href={a.url} target="_blank" rel="noopener" sx={{ flex: 1, minWidth: 0, color: "primary.main", fontWeight: 600 }} noWrap>
+            {a.name}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>
+            {formatDate(a.created_at)}
+          </Typography>
+          {canEdit && (
+            <IconButton size="small" aria-label={`Remover ${a.name}`} onClick={() => remove(a.id)}>
+              <CloseRounded fontSize="small" />
+            </IconButton>
+          )}
+        </Stack>
+      ))}
+      {canEdit && (
+        <Box>
+          <Button size="small" variant="outlined" startIcon={<AttachFileRounded />} disabled={pending} onClick={() => input.current?.click()}>
+            {pending ? "Enviando…" : "Anexar documento"}
+          </Button>
+          <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+            PDF ou imagem, até 3 MB
+          </Typography>
+          <input
+            ref={input}
+            type="file"
+            hidden
+            accept="application/pdf,image/png,image/jpeg,image/webp"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) upload(f);
+            }}
+          />
+        </Box>
+      )}
+    </Stack>
+  );
+}
+
+/* ---------- Exportação ---------- */
+
+export function downloadCsv(filename, columns, rows) {
+  const blob = new Blob([toCsv(columns, rows)], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Cartão de seção com título e ação. */
+export function Section({ title, action, children, sx, noPadding }) {
+  return (
+    <Card sx={sx}>
+      {(title || action) && (
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", px: 2.5, pt: 2, pb: noPadding ? 1.5 : 0, gap: 1 }}>
+          <Typography variant="h3" component="h2">
+            {title}
+          </Typography>
+          {action}
+        </Stack>
+      )}
+      <Box sx={{ p: noPadding ? 0 : 2.5, pt: noPadding ? 0 : 1.5 }}>{children}</Box>
+    </Card>
+  );
+}
+
+/** Dupla rótulo/valor para telas de detalhe. */
+export function InfoGrid({ items }) {
+  return (
+    <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" } }}>
+      {items
+        .filter((i) => i && i.value !== undefined)
+        .map((i) => (
+          <Box key={i.label} sx={{ minWidth: 0, gridColumn: i.wide ? { xs: "1 / -1", md: "span 2" } : undefined }}>
+            <Typography variant="caption" color="text.secondary" component="div">
+              {i.label}
+            </Typography>
+            <Typography sx={{ fontWeight: 600, wordBreak: "break-word" }}>{i.value === null || i.value === "" ? "—" : i.value}</Typography>
+          </Box>
+        ))}
+    </Box>
+  );
+}
+
+/** Abas que ficam no endereço (?aba=...). */
+export function useTab(defaultTab) {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("aba") || defaultTab;
+  const setTab = (v) => {
+    const next = new URLSearchParams(params);
+    if (v === defaultTab) next.delete("aba");
+    else next.set("aba", v);
+    setParams(next, { replace: true });
+  };
+  return [tab, setTab];
 }

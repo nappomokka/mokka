@@ -1,10 +1,10 @@
 // Empresas: criar (onboarding), dados, logo, troca da empresa ativa e resumo do início.
 //   GET  /api/companies?action=get | overview
-//   POST /api/companies?action=create | update | switch | logo | remove-logo
+//   POST /api/companies?action=update | settings | switch | logo | remove-logo
 import { getContext, requireUser, userCompanies } from "./_lib/auth.js";
 import { audit, one, query, tx } from "./_lib/db.js";
 import { fileUrl, HttpError, json, notFoundAction, readImage, readJson, requireUuid, route } from "./_lib/http.js";
-import { companySchema, DEFAULT_CATEGORIES, fieldErrors, phoneSchema } from "../src/shared.js";
+import { companySchema, fieldErrors } from "../src/shared.js";
 
 const COLUMNS = {
   tradeName: "trade_name",
@@ -35,26 +35,9 @@ const toClient = (c) => ({
   ...Object.fromEntries(Object.entries(COLUMNS).map(([k, col]) => [k, c[col] ?? ""])),
   id: c.id,
   logoUrl: fileUrl(c.logo_file_id),
+  timezone: c.timezone,
+  settings: { remindDays: [0, 1, 3], allowNegativeStock: false, ...(c.settings ?? {}) },
 });
-
-async function insertDefaultCategories(db, companyId) {
-  for (const kind of Object.keys(DEFAULT_CATEGORIES)) {
-    let order = 0;
-    for (const item of DEFAULT_CATEGORIES[kind]) {
-      const parent = await db.one(
-        "insert into categories (company_id, kind, name, dre_line, sort_order) values ($1,$2,$3,$4,$5) returning id",
-        [companyId, kind, item.name, item.dreLine ?? null, order++],
-      );
-      let i = 0;
-      for (const child of item.children ?? []) {
-        await db.query(
-          "insert into categories (company_id, kind, name, parent_id, dre_line, sort_order) values ($1,$2,$3,$4,$5,$6)",
-          [companyId, kind, child, parent.id, item.dreLine ?? null, i++],
-        );
-      }
-    }
-  }
-}
 
 export const { GET, POST } = route({
   async GET(request, { action }) {
@@ -100,36 +83,16 @@ export const { GET, POST } = route({
 
     const body = await readJson(request);
 
-    if (action === "create") {
-      const user = await requireUser(request);
-      const data = parseCompany(body);
-      const fields = {};
-      const personName = body.personName === undefined ? null : String(body.personName).trim();
-      if (personName !== null && personName.length < 2) fields.personName = "Informe seu nome";
-      const phone = phoneSchema.safeParse(body.personPhone ?? "");
-      if (!phone.success) fields.personPhone = phone.error.issues[0].message;
-      if (Object.keys(fields).length) throw new HttpError(400, "Revise os campos destacados.", { fields });
-
-      const companyId = await tx(async (db) => {
-        const cols = Object.values(COLUMNS);
-        const values = Object.keys(COLUMNS).map((k) => data[k] ?? null);
-        const c = await db.one(
-          `insert into companies (${cols.join(",")}, created_by) values (${cols.map((_, i) => `$${i + 1}`).join(",")}, $${cols.length + 1}) returning id`,
-          [...values, user.id],
-        );
-        await db.query("insert into memberships (company_id, user_id, role) values ($1,$2,'proprietario')", [c.id, user.id]);
-        if (body.defaultCategories !== false) await insertDefaultCategories(db, c.id);
-        await db.query(
-          "update users set last_company_id = $2, name = coalesce($3, name), phone = case when $4 then $5 else phone end, updated_at = now() where id = $1",
-          [user.id, c.id, personName, body.personPhone !== undefined, phone.data],
-        );
-        await audit(db, { companyId: c.id, userId: user.id }, "create", "company", c.id, {
-          tradeName: data.tradeName,
-          defaultCategories: body.defaultCategories !== false,
-        });
-        return c.id;
+    if (action === "settings") {
+      const ctx = await getContext(request, "empresa", "write");
+      const days = Array.isArray(body.remindDays) ? [...new Set(body.remindDays.map(Number))].filter((d) => [0, 1, 3, 7, 15].includes(d)) : [0, 1, 3];
+      const timezone = typeof body.timezone === "string" && /^[A-Za-z_]+\/[A-Za-z_\/]+$/.test(body.timezone) ? body.timezone : "America/Sao_Paulo";
+      const settings = { remindDays: days.sort((a, b) => a - b), allowNegativeStock: body.allowNegativeStock === true };
+      await tx(async (db) => {
+        await db.query("update companies set settings = $2, timezone = $3, updated_at = now() where id = $1", [ctx.companyId, settings, timezone]);
+        await audit(db, ctx, "update", "company_settings", ctx.companyId, settings);
       });
-      return json({ ok: true, companyId });
+      return json({ ok: true, message: "Preferências salvas." });
     }
 
     if (action === "update") {

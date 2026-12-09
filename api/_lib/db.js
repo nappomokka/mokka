@@ -2,6 +2,11 @@
 // Não é preciso rodar SQL à mão: na primeira chamada o servidor cria o que faltar.
 import pg from "pg";
 
+// Datas puras (aaaa-mm-dd) chegam como texto, sem conversão de fuso; numeric vira número.
+pg.types.setTypeParser(1082, (v) => v);
+pg.types.setTypeParser(1700, (v) => (v === null ? null : Number(v)));
+pg.types.setTypeParser(20, (v) => (v === null ? null : Number(v)));
+
 /**
  * Aceita os nomes de variável que a integração Neon/Postgres da Vercel cria.
  * Prefere a conexão direta (sem pooler), que mantém o search_path da sessão.
@@ -44,7 +49,7 @@ export class DbNotConfigured extends Error {
 }
 
 // Versão do esquema. Ao mudar o SQL abaixo, some 1 e escreva a alteração em MIGRATIONS.
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const SCHEMA = `
 create table if not exists users (
@@ -209,8 +214,357 @@ create trigger audit_logs_no_change before update or delete on audit_logs
 create table if not exists app_schema (version int not null);
 `;
 
-// Alterações futuras do esquema: { 2: "alter table ...", 3: "..." }
-const MIGRATIONS = {};
+/* Fases 2 a 4: fornecedores, financeiro, recorrências, produtos, estoque, compras e anexos. */
+const MIGRATION_2 = `
+alter table companies add column if not exists settings jsonb not null default '{}'::jsonb;
+alter table companies add column if not exists purchase_seq int not null default 0;
+alter table files drop constraint if exists files_size_bytes_check;
+alter table files add constraint files_size_bytes_check check (size_bytes > 0 and size_bytes <= 3145728);
+create unique index if not exists notifications_dedupe_uq on notifications (company_id, user_id, dedupe_key) where dedupe_key is not null;
+
+create table suppliers (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  trade_name text not null,
+  legal_name text,
+  document text,
+  state_registration text,
+  category_id uuid references categories(id) on delete set null,
+  status text not null default 'ativo' check (status in ('ativo','inativo','bloqueado')),
+  contact_name text,
+  phone text,
+  whatsapp text,
+  email text,
+  website text,
+  postal_code text, street text, number text, complement text, district text, city text, state text,
+  order_days int[] not null default '{}',
+  delivery_days int[] not null default '{}',
+  delivery_window text,
+  order_cutoff text,
+  lead_time_days int,
+  min_order text,
+  freight text,
+  payment_methods text[] not null default '{}',
+  payment_terms text,
+  bank_name text, bank_agency text, bank_account text, pix_key text,
+  rating_quality smallint check (rating_quality between 1 and 5),
+  rating_price smallint check (rating_price between 1 and 5),
+  rating_punctuality smallint check (rating_punctuality between 1 and 5),
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index suppliers_company_idx on suppliers (company_id, lower(trade_name));
+
+create table financial_accounts (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  name text not null,
+  kind text not null default 'banco' check (kind in ('caixa','banco','cartao','outro')),
+  opening_balance numeric(14,2) not null default 0,
+  opening_date date not null default '2000-01-01',
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index financial_accounts_company_idx on financial_accounts (company_id);
+
+create table recurrence_rules (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  kind text not null check (kind in ('despesa','receita')),
+  description text not null,
+  supplier_id uuid references suppliers(id) on delete set null,
+  category_id uuid references categories(id) on delete set null,
+  account_id uuid references financial_accounts(id) on delete set null,
+  payment_method text,
+  amount numeric(14,2) not null check (amount > 0),
+  variable_amount boolean not null default false,
+  frequency text not null check (frequency in ('semanal','quinzenal','mensal','bimestral','trimestral','semestral','anual','dias')),
+  interval_days int,
+  start_date date not null,
+  end_date date,
+  max_occurrences int,
+  is_active boolean not null default true,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table purchase_orders (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  number int not null,
+  supplier_id uuid not null references suppliers(id),
+  status text not null default 'rascunho' check (status in ('rascunho','pedido','parcial','recebido','cancelado')),
+  order_date date not null,
+  expected_date date,
+  freight numeric(14,2) not null default 0,
+  discount numeric(14,2) not null default 0,
+  payment_terms text,
+  payment_method text,
+  generate_payables boolean not null default true,
+  payables_generated boolean not null default false,
+  invoice_number text,
+  notes text,
+  request_key text,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (company_id, number)
+);
+create unique index purchase_orders_request_uq on purchase_orders (company_id, request_key) where request_key is not null;
+create index purchase_orders_company_idx on purchase_orders (company_id, order_date desc);
+
+create table financial_entries (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  kind text not null check (kind in ('despesa','receita')),
+  description text not null,
+  supplier_id uuid references suppliers(id) on delete set null,
+  category_id uuid references categories(id) on delete set null,
+  account_id uuid references financial_accounts(id) on delete set null,
+  payment_method text,
+  amount numeric(14,2) not null check (amount > 0),
+  competence_date date not null,
+  due_date date not null,
+  scheduled boolean not null default false,
+  document_number text,
+  notes text,
+  group_id uuid,
+  installment_number int,
+  installment_count int,
+  recurrence_id uuid references recurrence_rules(id) on delete set null,
+  recurrence_date date,
+  detached boolean not null default false,
+  purchase_id uuid references purchase_orders(id) on delete set null,
+  request_key text,
+  canceled_at timestamptz,
+  canceled_by uuid references users(id) on delete set null,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index financial_entries_request_idx on financial_entries (company_id, request_key) where request_key is not null;
+create index financial_entries_due_idx on financial_entries (company_id, due_date);
+create index financial_entries_comp_idx on financial_entries (company_id, competence_date);
+create index financial_entries_supplier_idx on financial_entries (company_id, supplier_id);
+create unique index financial_entries_recurrence_uq on financial_entries (recurrence_id, recurrence_date) where recurrence_id is not null;
+create unique index financial_entries_purchase_uq on financial_entries (purchase_id, installment_number) where purchase_id is not null;
+
+create table settlements (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  entry_id uuid not null references financial_entries(id) on delete cascade,
+  paid_at date not null,
+  amount numeric(14,2) not null check (amount > 0),
+  interest numeric(14,2) not null default 0 check (interest >= 0),
+  fine numeric(14,2) not null default 0 check (fine >= 0),
+  discount numeric(14,2) not null default 0 check (discount >= 0),
+  account_id uuid references financial_accounts(id) on delete set null,
+  payment_method text,
+  notes text,
+  reversed_at timestamptz,
+  reversed_by uuid references users(id) on delete set null,
+  reverse_reason text,
+  request_key text,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create unique index settlements_request_uq on settlements (company_id, request_key) where request_key is not null;
+create index settlements_entry_idx on settlements (entry_id);
+create index settlements_company_idx on settlements (company_id, paid_at);
+
+create table reminders (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  title text not null,
+  kind text not null default 'lembrete' check (kind in ('lembrete','contrato','manutencao','pedido','outro')),
+  date date not null,
+  time text,
+  notes text,
+  done_at timestamptz,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index reminders_company_idx on reminders (company_id, date);
+
+create table stock_locations (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  name text not null,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create unique index stock_locations_name_uq on stock_locations (company_id, lower(name));
+
+create table products (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  name text not null,
+  type text not null default 'insumo' check (type in ('revenda','insumo','consumo')),
+  sku text,
+  category_id uuid references categories(id) on delete set null,
+  brand text,
+  description text,
+  status text not null default 'ativo' check (status in ('ativo','inativo')),
+  unit text not null default 'un',
+  purchase_unit text,
+  conversion_factor numeric(14,4) not null default 1 check (conversion_factor > 0),
+  last_cost numeric(14,4),
+  avg_cost numeric(14,4) not null default 0,
+  sale_price numeric(14,2),
+  min_qty numeric(14,3),
+  ideal_qty numeric(14,3),
+  default_location_id uuid references stock_locations(id) on delete set null,
+  track_batches boolean not null default false,
+  image_file_id uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index products_company_idx on products (company_id, lower(name));
+create unique index products_sku_uq on products (company_id, lower(sku)) where sku is not null;
+
+create table product_barcodes (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  product_id uuid not null references products(id) on delete cascade,
+  code text not null,
+  factor numeric(14,4) not null default 1 check (factor > 0),
+  label text,
+  created_at timestamptz not null default now(),
+  unique (company_id, code)
+);
+
+create table supplier_products (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  supplier_id uuid not null references suppliers(id) on delete cascade,
+  product_id uuid not null references products(id) on delete cascade,
+  supplier_code text,
+  pack_description text,
+  last_price numeric(14,4),
+  notes text,
+  created_at timestamptz not null default now(),
+  unique (supplier_id, product_id)
+);
+
+create table stock_batches (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  product_id uuid not null references products(id) on delete cascade,
+  code text not null,
+  manufactured_on date,
+  expires_on date,
+  created_at timestamptz not null default now(),
+  unique (product_id, code)
+);
+
+create table purchase_items (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  order_id uuid not null references purchase_orders(id) on delete cascade,
+  product_id uuid not null references products(id),
+  qty numeric(14,3) not null check (qty > 0),
+  factor numeric(14,4) not null default 1 check (factor > 0),
+  unit_label text,
+  unit_price numeric(14,4) not null check (unit_price >= 0),
+  received_qty numeric(14,3) not null default 0,
+  sort_order int not null default 0
+);
+create index purchase_items_order_idx on purchase_items (order_id);
+
+create table receipts (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  order_id uuid not null references purchase_orders(id) on delete cascade,
+  received_at date not null,
+  notes text,
+  request_key text not null,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  unique (company_id, request_key)
+);
+
+create table stock_movements (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  product_id uuid not null references products(id),
+  location_id uuid not null references stock_locations(id),
+  batch_id uuid references stock_batches(id),
+  type text not null,
+  qty numeric(14,3) not null check (qty <> 0),
+  unit_cost numeric(14,4) not null default 0,
+  total_cost numeric(14,2) not null default 0,
+  reason text,
+  reference_type text,
+  reference_id uuid,
+  transfer_group uuid,
+  reversal_of uuid unique references stock_movements(id),
+  supplier_id uuid references suppliers(id) on delete set null,
+  request_key text,
+  occurred_at timestamptz not null default now(),
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index stock_movements_product_idx on stock_movements (company_id, product_id, location_id);
+create index stock_movements_time_idx on stock_movements (company_id, occurred_at);
+create unique index stock_movements_request_uq on stock_movements (company_id, request_key, product_id, location_id, type) where request_key is not null;
+
+create or replace function stock_movements_readonly() returns trigger language plpgsql as $$
+begin
+  raise exception 'movimentações de estoque não podem ser alteradas: use estorno';
+end $$;
+create trigger stock_movements_no_change before update or delete on stock_movements
+  for each row when (pg_trigger_depth() = 0) execute function stock_movements_readonly();
+
+create table inventory_counts (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  location_id uuid not null references stock_locations(id),
+  status text not null default 'aberta' check (status in ('aberta','concluida','cancelada')),
+  notes text,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  completed_at timestamptz,
+  completed_by uuid references users(id) on delete set null
+);
+create table inventory_count_items (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  count_id uuid not null references inventory_counts(id) on delete cascade,
+  product_id uuid not null references products(id),
+  counted_qty numeric(14,3),
+  system_qty numeric(14,3),
+  unique (count_id, product_id)
+);
+
+create table attachments (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  entity text not null check (entity in ('supplier','entry','purchase','product')),
+  entity_id uuid not null,
+  file_id uuid not null references files(id) on delete cascade,
+  name text not null,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index attachments_entity_idx on attachments (company_id, entity, entity_id);
+
+create table company_jobs (
+  company_id uuid primary key references companies(id) on delete cascade,
+  last_run date not null
+);
+
+insert into stock_locations (company_id, name)
+  select c.id, l.name from companies c cross join (values ('Depósito'), ('Cozinha'), ('Bar')) as l(name)
+  on conflict do nothing;
+insert into financial_accounts (company_id, name, kind) select id, 'Caixa', 'caixa' from companies;
+`;
+
+// Alterações do esquema, aplicadas em ordem. Nunca edite uma versão já publicada: crie a próxima.
+const MIGRATIONS = {
+  2: MIGRATION_2,
+};
 
 let ready = null;
 
@@ -231,8 +585,10 @@ async function ensureSchema() {
     if (version === 0) {
       await client.query(SCHEMA);
       await client.query("delete from app_schema");
-      await client.query("insert into app_schema (version) values ($1)", [SCHEMA_VERSION]);
-    } else if (version < SCHEMA_VERSION) {
+      await client.query("insert into app_schema (version) values (1)");
+      version = 1;
+    }
+    if (version < SCHEMA_VERSION) {
       for (let v = version + 1; v <= SCHEMA_VERSION; v++) if (MIGRATIONS[v]) await client.query(MIGRATIONS[v]);
       await client.query("update app_schema set version = $1", [SCHEMA_VERSION]);
     }

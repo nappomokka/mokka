@@ -1,7 +1,7 @@
 // Contas, senhas, sessões e contexto da empresa ativa.
 import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { can, isRole } from "../../src/shared.js";
+import { can, isRole, todayISO } from "../../src/shared.js";
 import { one, query } from "./db.js";
 import { getCookie, HttpError, isHttps } from "./http.js";
 
@@ -102,7 +102,7 @@ export async function requireUser(request) {
 /** Empresas em que o usuário tem vínculo ativo. */
 export async function userCompanies(userId) {
   const r = await query(
-    `select c.id, c.trade_name, c.logo_file_id, c.timezone, m.role
+    `select c.id, c.trade_name, c.logo_file_id, c.timezone, c.settings, m.role
        from memberships m join companies c on c.id = m.company_id
       where m.user_id = $1 and m.status = 'active'
       order by c.trade_name`,
@@ -121,5 +121,16 @@ export async function getContext(request, module = null, level = "read") {
   if (companies.length === 0) throw new HttpError(409, "Crie ou entre numa empresa primeiro.", { code: "NO_COMPANY" });
   const active = companies.find((c) => c.id === user.last_company_id) ?? companies[0];
   if (module && !can(active.role, module, level)) throw new HttpError(403, "Você não tem permissão para esta ação.", { code: "FORBIDDEN" });
-  return { user, userId: user.id, companies, company: active, companyId: active.id, role: active.role };
+  const timezone = active.timezone || "America/Sao_Paulo";
+  return {
+    user,
+    userId: user.id,
+    companies,
+    company: active,
+    companyId: active.id,
+    role: active.role,
+    timezone,
+    today: todayISO(timezone),
+    settings: { remindDays: [0, 1, 3], allowNegativeStock: false, ...(active.settings ?? {}) },
+  };
 }

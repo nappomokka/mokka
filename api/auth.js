@@ -19,7 +19,8 @@ import {
 import { one, query, tx } from "./_lib/db.js";
 import { isEmailConfigured, requireEmailVerification, sendActionEmail } from "./_lib/email.js";
 import { fileUrl, HttpError, json, notFoundAction, originOf, readJson, requireUuid, route } from "./_lib/http.js";
-import { emailSchema } from "../src/shared.js";
+import { emailSchema, todayISO } from "../src/shared.js";
+import { bootstrapCompany, runDailyJobs } from "./_lib/biz.js";
 
 const safeNext = (next, fallback) => (typeof next === "string" && next.startsWith("/") && !next.startsWith("//") ? next : fallback);
 
@@ -43,11 +44,20 @@ async function sendVerification(request, user, next) {
 /** Tudo o que o app precisa ao abrir: usuário, empresas, empresa ativa e notificações. */
 async function me(request) {
   const user = await getUser(request);
-  if (!user) return json({ user: null, emailConfigured: isEmailConfigured() });
+  if (!user) {
+    const any = await one("select exists(select 1 from users) as any");
+    return json({ user: null, emailConfigured: isEmailConfigured(), signupOpen: !any.any });
+  }
   const companies = await userCompanies(user.id);
   const active = companies.find((c) => c.id === user.last_company_id) ?? companies[0] ?? null;
   let notifications = { items: [], unread: 0 };
   if (active) {
+    // Uma vez por dia: gera recorrências e alertas de vencimentos, entregas, estoque e validade.
+    await runDailyJobs({
+      companyId: active.id,
+      today: todayISO(active.timezone || "America/Sao_Paulo"),
+      settings: { remindDays: [0, 1, 3], ...(active.settings ?? {}) },
+    }).catch((error) => console.error("[jobs]", error));
     const items = await query(
       `select id, title, body, link, read_at, created_at from notifications
         where company_id = $1 and user_id = $2 order by created_at desc limit 20`,
@@ -59,7 +69,14 @@ async function me(request) {
     ]);
     notifications = { items: items.rows, unread: unread.n };
   }
-  const shape = (c) => ({ id: c.id, tradeName: c.trade_name, role: c.role, logoUrl: fileUrl(c.logo_file_id), timezone: c.timezone });
+  const shape = (c) => ({
+    id: c.id,
+    tradeName: c.trade_name,
+    role: c.role,
+    logoUrl: fileUrl(c.logo_file_id),
+    timezone: c.timezone,
+    settings: { remindDays: [0, 1, 3], allowNegativeStock: false, ...(c.settings ?? {}) },
+  });
   return json({
     user: {
       id: user.id,
@@ -73,6 +90,7 @@ async function me(request) {
     companies: companies.map(shape),
     company: active ? shape(active) : null,
     role: active?.role ?? null,
+    today: todayISO(active?.timezone || "America/Sao_Paulo"),
     notifications,
     emailConfigured: isEmailConfigured(),
   });
@@ -103,14 +121,30 @@ export const { GET, POST } = route({
       if (!email.success) throw new HttpError(400, "E-mail inválido.", { field: "email" });
       validatePassword(body.password);
       await rateLimit(`signup:${clientIp(request)}`, 10, 10);
-      const next = safeNext(body.next, "/onboarding");
+      const next = safeNext(body.next, "/inicio");
       const exists = await one("select id from users where lower(email) = $1", [email.data]);
       if (exists) throw new HttpError(409, "Já existe uma conta com este e-mail.", { field: "email" });
       const mustVerify = requireEmailVerification();
-      const user = await one(
-        "insert into users (name, email, password_hash, email_verified) values ($1,$2,$3,$4) returning id, name, email",
-        [name.slice(0, 120), email.data, await hashPassword(body.password), !mustVerify],
-      );
+      const passwordHash = await hashPassword(body.password);
+      // Sistema de uma empresa só: a primeira conta é a do dono (já com a empresa pronta);
+      // depois disso, só entra quem tiver convite.
+      const user = await tx(async (db) => {
+        await db.query("select pg_advisory_xact_lock(727002)");
+        const first = !(await db.one("select exists(select 1 from users) as any")).any;
+        if (!first) {
+          const invite = await db.one(
+            "select 1 from invitations where lower(email) = $1 and accepted_at is null and revoked_at is null and expires_at > now() limit 1",
+            [email.data],
+          );
+          if (!invite) throw new HttpError(403, "O cadastro é feito por convite. Peça ao responsável para convidar este e-mail.", { field: "email" });
+        }
+        const u = await db.one(
+          "insert into users (name, email, password_hash, email_verified) values ($1,$2,$3,$4) returning id, name, email",
+          [name.slice(0, 120), email.data, passwordHash, !mustVerify],
+        );
+        if (first) await bootstrapCompany(db, u.id);
+        return u;
+      });
       if (mustVerify) {
         await sendVerification(request, user, next);
         return json({ verify: true, email: user.email });
