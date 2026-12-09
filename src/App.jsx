@@ -76,7 +76,7 @@ import { Suppliers } from "./Suppliers";
 import { Tasks } from "./Tasks";
 import { can, formatDateTime, initials, NAV_ITEMS, ROLE_LABELS } from "./shared";
 import { makeTheme } from "./theme";
-import { Loading, ThemeToggle, ToastProvider } from "./ui";
+import { Loading, NappoLogo, ThemeToggle, ToastProvider } from "./ui";
 
 /* ---------- Sessão ---------- */
 
@@ -270,28 +270,17 @@ function NavList({ items, pathname, onNavigate }) {
   );
 }
 
-/** Logo no canto superior esquerdo: o da empresa, se houver, ou o Mokka. */
+/** Logo no canto superior esquerdo: o da empresa, se houver, ou o Nappo. */
 function Wordmark({ compact }) {
   const { me } = useSession();
-  const h = compact ? 20 : 30;
   return (
-    <ButtonBase component={Link} to="/inicio" aria-label={`Mokka, ${me.company.tradeName}, início`} sx={{ borderRadius: 3, px: 0.5, justifyContent: "flex-start", minWidth: 0, maxWidth: "100%", color: "inherit" }}>
-      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0, maxWidth: "100%" }}>
-        {me.company.logoUrl ? (
-          // Logo enviado em Configurações › Aparência, com as cores originais.
-          <Box component="img" src={me.company.logoUrl} alt={me.company.tradeName} sx={{ display: "block", height: compact ? 28 : 42, width: "auto", maxWidth: { xs: "100%", md: 230 }, objectFit: "contain", objectPosition: "left center" }} />
-        ) : (
-          // Logo Mokka como máscara: acompanha a cor principal no tema claro e no escuro.
-          <Box
-            role="img"
-            aria-label="Mokka"
-            sx={{ width: Math.round((h * 1047) / 190), maxWidth: "100%", aspectRatio: "1047 / 190", bgcolor: "primary.main", maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }}
-          />
-        )}
-        {me.company.settings?.demo && (
-          <Typography sx={{ fontSize: compact ? 10 : 11.5, lineHeight: 1.1, mt: 0.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", color: "text.secondary" }}>demonstração · {me.company.tradeName}</Typography>
-        )}
-      </Box>
+    <ButtonBase component={Link} to="/inicio" aria-label={`${me.company.tradeName}, início`} sx={{ borderRadius: 3, px: 0.5, justifyContent: "flex-start", minWidth: 0, maxWidth: "100%", color: "inherit" }}>
+      {me.company.logoUrl ? (
+        // Logo enviado em Configurações › Aparência, com as cores originais.
+        <Box component="img" src={me.company.logoUrl} alt={me.company.tradeName} sx={{ display: "block", height: compact ? 28 : 42, width: "auto", maxWidth: { xs: "100%", md: 230 }, objectFit: "contain", objectPosition: "left center" }} />
+      ) : (
+        <NappoLogo height={compact ? 26 : 38} />
+      )}
     </ButtonBase>
   );
 }

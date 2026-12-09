@@ -23,6 +23,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import Menu from "@mui/material/Menu";
+import Popover from "@mui/material/Popover";
 import MenuItem from "@mui/material/MenuItem";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
@@ -56,7 +57,7 @@ import {
   SEGMENTS,
   TAX_REGIMES,
 } from "./shared";
-import { ConfirmDialog, EmptyState, FieldGrid, FormSection, Loading, NoAccess, PageHeader, shrink, SubmitButton, useAction, useApi, useToast } from "./ui";
+import { ConfirmDialog, EmptyState, FieldGrid, FormSection, HexColorPicker, Loading, NappoLogo, NoAccess, PageHeader, shrink, SubmitButton, useAction, useApi, useToast } from "./ui";
 import { BRAND_DEFAULTS, contrastOn, isHex, mix } from "./theme";
 
 /* ================================================================== */
@@ -974,7 +975,8 @@ const DARK_PRESETS = [
 
 /** Escolha de cor: amostra que abre o seletor, código #RRGGBB e sugestões prontas. */
 function ColorField({ label, description, value, onChange, presets, autoValue, disabled }) {
-  const picker = useRef(null);
+  const swatch = useRef(null);
+  const [open, setOpen] = useState(false);
   const [text, setText] = useState(value || "");
   const shown = value || autoValue;
   const set = (v) => {
@@ -991,23 +993,24 @@ function ColorField({ label, description, value, onChange, presets, autoValue, d
       )}
       <Stack direction="row" spacing={1.5} sx={{ mt: 1.5, alignItems: "center", flexWrap: "wrap", rowGap: 1.5 }}>
         <ButtonBase
+          ref={swatch}
           aria-label={`Escolher ${label.toLowerCase()}`}
           disabled={disabled}
-          onClick={() => picker.current?.click()}
-          sx={{ width: 52, height: 52, borderRadius: "14px", bgcolor: shown, border: 1, borderColor: "divider", position: "relative", flexShrink: 0 }}
+          onClick={() => setOpen(true)}
+          sx={{ width: 52, height: 52, borderRadius: "14px", bgcolor: shown, border: 1, borderColor: "divider", flexShrink: 0 }}
+        />
+        <Popover
+          open={open}
+          anchorEl={swatch.current}
+          onClose={() => setOpen(false)}
+          anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+          transformOrigin={{ vertical: "top", horizontal: "left" }}
+          slotProps={{ paper: { sx: { mt: 1 } } }}
         >
-          <input
-            ref={picker}
-            type="color"
-            value={shown}
-            onChange={(e) => set(e.target.value)}
-            tabIndex={-1}
-            aria-hidden="true"
-            style={{ position: "absolute", inset: 0, opacity: 0, width: "100%", height: "100%", pointerEvents: "none", border: 0, padding: 0 }}
-          />
-        </ButtonBase>
+          <HexColorPicker value={shown} onChange={set} />
+        </Popover>
         <TextField
-          label="Código"
+          label="HEX"
           value={text}
           disabled={disabled}
           placeholder={autoValue ? `${autoValue} (automática)` : "#RRGGBB"}
@@ -1019,7 +1022,7 @@ function ColorField({ label, description, value, onChange, presets, autoValue, d
           }}
           error={text.length > 0 && !isHex(text)}
           sx={{ width: 190 }}
-          slotProps={{ htmlInput: { maxLength: 7, spellCheck: false, style: { fontFeatureSettings: '"tnum" 1' } } }}
+          slotProps={{ htmlInput: { maxLength: 7, spellCheck: false, style: { fontFeatureSettings: '"tnum" 1' } }, inputLabel: autoValue ? { shrink: true } : undefined }}
         />
         {autoValue && value && (
           <Button size="small" disabled={disabled} onClick={() => set("")}>
@@ -1082,9 +1085,7 @@ function LogoUpload({ src, background, disabled, onDone }) {
         {src ? (
           <Box component="img" src={src} alt="Logo da empresa" sx={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
         ) : (
-          <Typography color="text.secondary" sx={{ fontSize: 14, textAlign: "center" }}>
-            Sem logo: o sistema mostra o Mokka
-          </Typography>
+          <NappoLogo height={44} background={background} />
         )}
       </Box>
       <Stack spacing={1}>
@@ -1098,8 +1099,11 @@ function LogoUpload({ src, background, disabled, onDone }) {
             </Button>
           )}
         </Stack>
-        <Typography variant="caption" color="text.secondary">
-          SVG, PNG, JPG ou WEBP, até 1 MB. Prefira fundo transparente e formato horizontal.
+        <Typography variant="body2" color="text.secondary">
+          {src ? "Logo da empresa." : "Sem logo enviado, o sistema mostra o logo Nappo."}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+          Recomendado: horizontal, 800 × 200 px (proporção entre 3:1 e 5:1), SVG ou PNG com fundo transparente, até 1 MB. Mínimo de 400 px de largura para ficar nítido no celular.
         </Typography>
       </Stack>
       <input
@@ -1130,11 +1134,7 @@ function BrandPreview({ primary, background, logoUrl }) {
   return (
     <Box sx={{ borderRadius: "17px", bgcolor: background, border: 1, borderColor: "divider", p: { xs: 2, sm: 2.5 }, color: "#111a1c" }}>
       <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", justifyContent: "space-between" }}>
-        {logoUrl ? (
-          <Box component="img" src={logoUrl} alt="" sx={{ height: 30, maxWidth: 150, objectFit: "contain" }} />
-        ) : (
-          <Box sx={{ width: 120, height: 22, bgcolor: primary, maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }} />
-        )}
+        {logoUrl ? <Box component="img" src={logoUrl} alt="" sx={{ height: 30, maxWidth: 150, objectFit: "contain" }} /> : <NappoLogo height={28} background={background} />}
         <Box sx={{ width: 36, height: 36, borderRadius: "50%", bgcolor: primary, color: on, display: "grid", placeItems: "center", fontSize: 22, lineHeight: 1 }}>+</Box>
       </Stack>
       <Stack direction="row" sx={{ mt: 2.5, gap: 1.5, flexWrap: "wrap" }}>
