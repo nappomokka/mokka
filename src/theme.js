@@ -1,4 +1,5 @@
 import { createTheme } from "@mui/material/styles";
+import { createElement } from "react";
 import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 
 /**
@@ -59,7 +60,7 @@ export const theme = createTheme({
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: {
-        root: { borderRadius: 999, paddingInline: 20, minHeight: 42 },
+        root: { borderRadius: 999, paddingInline: 20, minHeight: 42, whiteSpace: "nowrap", flexShrink: 0 },
         sizeSmall: { minHeight: 34, paddingInline: 14 },
         outlined: { borderColor: "var(--mui-palette-divider)", color: "var(--mui-palette-text-primary)", backgroundColor: "var(--mui-palette-background-paper)" },
         text: { paddingInline: 14 },
@@ -76,6 +77,17 @@ export const theme = createTheme({
       styleOverrides: { root: { borderRadius: 28, borderColor: "rgba(17, 26, 28, 0.06)" } },
     },
     MuiDialog: { styleOverrides: { paper: { borderRadius: 28 } } },
+    // Botões do rodapé nunca quebram o texto: se não couberem lado a lado, descem para a linha de baixo.
+    MuiDialogActions: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          flexWrap: "wrap",
+          gap: 8,
+          "& > :not(style) ~ :not(style)": { marginLeft: 0 },
+          [theme.breakpoints.down("sm")]: { "& > .MuiButton-root": { flex: "1 1 auto" } },
+        }),
+      },
+    },
     MuiDialogTitle: { styleOverrides: { root: { fontSize: "1.35rem", fontWeight: 500, paddingTop: 22 } } },
     MuiMenu: { styleOverrides: { paper: { borderRadius: 20, marginTop: 6, boxShadow: "0 12px 40px rgba(15, 30, 40, 0.12)" } } },
     MuiPopover: { styleOverrides: { paper: { borderRadius: 24, boxShadow: "0 12px 40px rgba(15, 30, 40, 0.12)" } } },
@@ -95,6 +107,18 @@ export const theme = createTheme({
         select: { paddingRight: "48px !important" },
         icon: { right: 16, fontSize: 22, color: "var(--mui-palette-text-secondary)", transition: "transform .15s" },
         iconOpen: { transform: "rotate(180deg)" },
+      },
+    },
+    // Campo com busca (produto etc.): mesma seta, com respiro da borda.
+    MuiAutocomplete: {
+      defaultProps: { popupIcon: createElement(ExpandMoreRounded), noOptionsText: "Nada encontrado", openText: "Abrir lista", closeText: "Fechar", clearText: "Limpar" },
+      styleOverrides: {
+        inputRoot: { paddingRight: "76px !important" },
+        endAdornment: { right: "14px !important" },
+        popupIndicator: { color: "var(--mui-palette-text-secondary)" },
+        paper: { borderRadius: 16, marginTop: 6, boxShadow: "0 12px 32px rgba(15,30,40,.14)" },
+        listbox: { padding: 6, maxHeight: "min(50vh, 360px)" },
+        option: { borderRadius: 10, minHeight: "44px !important" },
       },
     },
     MuiNativeSelect: {

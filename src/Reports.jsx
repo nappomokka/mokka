@@ -37,6 +37,7 @@ import {
   useApi,
   useOptions,
   useTab,
+  ProductPicker,
 } from "./ui";
 
 const LINE_FOR_DETAIL = ["receita_bruta", "deducoes", "pessoal", "custos_fixos", "despesas_variaveis", "marketing", "administrativo", "depreciacao", "resultado_financeiro", "tributos_lucro"];
@@ -334,14 +335,7 @@ function ReportView() {
             </TextField>
           )}
           {filters.includes("produto") && (
-            <TextField select size="small" label="Produto" value={f.produto} onChange={set("produto")} sx={{ width: { xs: "100%", md: 230 } }}>
-              <MenuItem value="">Todos</MenuItem>
-              {(options?.products ?? []).map((p) => (
-                <MenuItem key={p.id} value={p.id}>
-                  {p.name}
-                </MenuItem>
-              ))}
-            </TextField>
+            <ProductPicker size="small" products={options?.products ?? []} value={f.produto} onChange={(id) => set("produto")({ target: { value: id } })} emptyLabel="Todos" sx={{ width: { xs: "100%", md: 260 } }} />
           )}
           {filters.includes("local") && (
             <TextField select size="small" label="Local" value={f.local} onChange={set("local")} sx={{ width: { xs: "100%", md: 200 } }}>

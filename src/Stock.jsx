@@ -61,6 +61,7 @@ import {
   useOptions,
   useTab,
   useToast,
+  ProductPicker,
 } from "./ui";
 
 const CameraScanner = lazy(() => import("./Scanner"));
@@ -139,13 +140,7 @@ export function MovementDialog({ product: fixed, direction: initialDirection = "
               </ToggleButton>
             </ToggleButtonGroup>
             {!fixed && (
-              <TextField select label="Produto" required value={productId} onChange={(e) => setProductId(e.target.value)} error={Boolean(errors.productId)} helperText={errors.productId}>
-                {(options?.products ?? []).filter((p) => p.status === "ativo").map((p) => (
-                  <MenuItem key={p.id} value={p.id}>
-                    {p.name}
-                  </MenuItem>
-                ))}
-              </TextField>
+              <ProductPicker products={(options?.products ?? []).filter((p) => p.status === "ativo")} required value={productId} onChange={setProductId} error={errors.productId} />
             )}
             <FieldGrid>
               <TextField select label={direction === "entrada" ? "Tipo de entrada" : "Motivo da saída"} value={type} onChange={(e) => setType(e.target.value)}>
@@ -250,13 +245,7 @@ function TransferDialog({ onClose, onDone }) {
         <DialogTitle>Transferência entre locais</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField select label="Produto" required value={v.productId} onChange={set("productId")} error={Boolean(errors.productId)} helperText={errors.productId}>
-              {(options?.products ?? []).filter((p) => p.status === "ativo").map((p) => (
-                <MenuItem key={p.id} value={p.id}>
-                  {p.name}
-                </MenuItem>
-              ))}
-            </TextField>
+            <ProductPicker products={(options?.products ?? []).filter((p) => p.status === "ativo")} required value={v.productId} onChange={set("productId")} error={errors.productId} />
             <FieldGrid>
               <TextField select label="De" required value={v.fromLocationId} onChange={set("fromLocationId")} error={Boolean(errors.fromLocationId)} helperText={errors.fromLocationId}>
                 {locs.map((l) => (
@@ -861,18 +850,12 @@ function ScanPage() {
             O código <strong>{unknown}</strong> ainda não pertence a nenhum produto.
           </Typography>
           <Stack spacing={2}>
-            <Button variant="contained" component={Link} to={`/produtos/novo?codigo=${encodeURIComponent(unknown ?? "")}&voltar=/estoque/leitor`}>
-              Cadastrar produto novo com este código
+            <Button variant="contained" component={Link} to={`/produtos/novo?codigo=${encodeURIComponent(unknown ?? "")}&voltar=/estoque/leitor`} sx={{ whiteSpace: "nowrap", justifyContent: "center", textAlign: "center" }}>
+              Cadastrar produto novo
             </Button>
             <Divider>ou associar a um produto existente</Divider>
             <FieldGrid>
-              <TextField select label="Produto" value={link.productId} onChange={(e) => setLink((x) => ({ ...x, productId: e.target.value }))}>
-                {(options?.products ?? []).filter((p) => p.status === "ativo").map((p) => (
-                  <MenuItem key={p.id} value={p.id}>
-                    {p.name}
-                  </MenuItem>
-                ))}
-              </TextField>
+              <ProductPicker products={(options?.products ?? []).filter((p) => p.status === "ativo")} value={link.productId} onChange={(id) => setLink((x) => ({ ...x, productId: id }))} />
               <QtyField label="Este código vale" value={link.factor} onChange={(f) => setLink((x) => ({ ...x, factor: f }))} unit={(options?.products ?? []).find((p) => p.id === link.productId)?.unit} helperText="1 para unidade; 12 se for a caixa com 12" />
             </FieldGrid>
           </Stack>

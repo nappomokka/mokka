@@ -326,9 +326,11 @@ export const { GET, POST } = route({
             )
           : { rows: [] },
         query(
-          `select id, name, unit, purchase_unit as "purchaseUnit", conversion_factor as "conversionFactor", avg_cost as "avgCost",
-                  last_cost as "lastCost", type, status, track_batches as "trackBatches", default_location_id as "defaultLocationId"
-             from products where company_id = $1 order by lower(name)`,
+          `select p.id, p.name, p.sku, p.unit, p.purchase_unit as "purchaseUnit", p.conversion_factor as "conversionFactor", p.avg_cost as "avgCost",
+                  p.last_cost as "lastCost", p.type, p.status, p.track_batches as "trackBatches", p.default_location_id as "defaultLocationId",
+                  c.name as "categoryName", (select string_agg(b.code, ' ') from product_barcodes b where b.product_id = p.id) as codes
+             from products p left join categories c on c.id = p.category_id
+            where p.company_id = $1 order by lower(p.name)`,
           [ctx.companyId],
         ),
         query("select id, name, is_active as \"isActive\" from stock_locations where company_id = $1 order by name", [ctx.companyId]),

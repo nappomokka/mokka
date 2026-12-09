@@ -71,6 +71,7 @@ import {
   useApi,
   useOptions,
   useToast,
+  ProductPicker,
 } from "./ui";
 
 function PurchaseList() {
@@ -274,13 +275,7 @@ function PurchaseForm({ initial }) {
                 <Box key={i.key}>
                   {idx > 0 && <Divider sx={{ mb: 1.5 }} />}
                   <Stack direction={{ xs: "column", md: "row" }} spacing={1} sx={{ alignItems: { md: "center" } }}>
-                    <TextField select size="small" label="Produto" value={i.productId} onChange={(e) => chooseProduct(i.key, e.target.value)} sx={{ flex: 2 }}>
-                      {products.map((x) => (
-                        <MenuItem key={x.id} value={x.id}>
-                          {x.name}
-                        </MenuItem>
-                      ))}
-                    </TextField>
+                    <ProductPicker size="small" products={products} value={i.productId} onChange={(id) => chooseProduct(i.key, id)} sx={{ flex: 2, minWidth: 0, width: "100%" }} />
                     <QtyField size="small" label="Qtd." value={i.qty} onChange={(q) => setItem(i.key, { qty: q })} sx={{ flex: 1 }} />
                     <TextField
                       select

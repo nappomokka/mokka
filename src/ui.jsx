@@ -8,6 +8,7 @@ import CloseRounded from "@mui/icons-material/CloseRounded";
 import PhotoCameraRounded from "@mui/icons-material/PhotoCameraRounded";
 import SettingsBrightnessRounded from "@mui/icons-material/SettingsBrightnessRounded";
 import Alert from "@mui/material/Alert";
+import Autocomplete from "@mui/material/Autocomplete";
 import AlertTitle from "@mui/material/AlertTitle";
 import Avatar from "@mui/material/Avatar";
 import Box from "@mui/material/Box";
@@ -858,4 +859,65 @@ export function useTab(defaultTab) {
     setParams(next, { replace: true });
   };
   return [tab, setTab];
+}
+
+/* ---------- Produto com busca ---------- */
+
+const fold = (t) => String(t ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/**
+ * Campo de produto: abre a lista como um dropdown e filtra ao digitar
+ * (nome, categoria, SKU ou código de barras, sem ligar para acentos).
+ * value/onChange trabalham com o id; "" = nenhum.
+ */
+export function ProductPicker({ products, value, onChange, label = "Produto", required, error, helperText, size, sx, emptyLabel, autoFocus, disabled }) {
+  const list = products ?? [];
+  const selected = list.find((p) => p.id === value) ?? null;
+  return (
+    <Autocomplete
+      options={list}
+      value={selected}
+      onChange={(_, p) => onChange(p?.id ?? "")}
+      getOptionLabel={(p) => p?.name ?? ""}
+      isOptionEqualToValue={(a, b) => a.id === b.id}
+      filterOptions={(opts, { inputValue }) => {
+        const words = fold(inputValue).split(/\s+/).filter(Boolean);
+        if (!words.length) return opts;
+        return opts.filter((p) => {
+          const hay = fold(`${p.name} ${p.categoryName ?? ""} ${p.sku ?? ""} ${p.codes ?? ""}`);
+          return words.every((w) => hay.includes(w));
+        });
+      }}
+      renderOption={({ key, ...props }, p) => (
+        <Box component="li" key={p.id} {...props}>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontSize: 15 }}>{p.name}</Typography>
+            {(p.categoryName || p.sku) && (
+              <Typography variant="body2" color="text.secondary" sx={{ fontSize: 12.5 }}>
+                {[p.categoryName, p.sku].filter(Boolean).join(" · ")}
+              </Typography>
+            )}
+          </Box>
+        </Box>
+      )}
+      autoHighlight
+      openOnFocus
+      disabled={disabled}
+      size={size}
+      sx={sx}
+      noOptionsText="Nenhum produto encontrado"
+      renderInput={(params) => (
+        <TextField
+          {...params}
+          label={label}
+          required={required}
+          autoFocus={autoFocus}
+          error={Boolean(error)}
+          helperText={error || helperText}
+          placeholder={emptyLabel ?? "Digite para buscar"}
+          slotProps={{ ...params.slotProps, inputLabel: { ...params.slotProps?.inputLabel, shrink: emptyLabel ? true : undefined } }}
+        />
+      )}
+    />
+  );
 }
