@@ -70,7 +70,7 @@ function SuppliersAdmin() {
               label: "",
               align: "right",
               render: (s) => (
-                <Stack direction="row" spacing={0.5} sx={{ justifyContent: "flex-end" }} onClick={(e) => e.stopPropagation()}>
+                <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }} onClick={(e) => e.stopPropagation()}>
                   <TextField select size="small" value={s.status} onChange={(e) => setStatus(s, e.target.value)} sx={{ width: 150 }} slotProps={{ htmlInput: { "aria-label": "Situação" } }}>
                     {Object.entries(SUPPLIER_STATUS).map(([k, l]) => (
                       <MenuItem key={k} value={k}>

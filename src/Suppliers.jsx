@@ -230,7 +230,7 @@ function DayPicker({ label, value, onChange }) {
       <Typography variant="subtitle2" sx={{ mb: 1 }}>
         {label}
       </Typography>
-      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
+      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
         {WEEKDAYS.map((d, i) => {
           const on = value.includes(i);
           return (
@@ -370,7 +370,7 @@ function SupplierForm({ initial }) {
               <Typography variant="subtitle2" sx={{ mb: 1 }}>
                 Formas aceitas
               </Typography>
-              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
+              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1 }}>
                 {Object.entries(PAYMENT_METHODS).map(([k, label]) => {
                   const on = v.paymentMethods.includes(k);
                   return (

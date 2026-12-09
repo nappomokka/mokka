@@ -200,7 +200,7 @@ const isActive = (pathname, href) => pathname === href || pathname.startsWith(`$
 
 function NavList({ items, pathname, onNavigate }) {
   return (
-    <List component="nav" aria-label="Menu" sx={{ px: 1.5, display: "grid", gap: 0.5 }}>
+    <List component="nav" aria-label="Menu" sx={{ px: 1.5, display: "grid", gap: 1 }}>
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
@@ -230,18 +230,18 @@ function NavList({ items, pathname, onNavigate }) {
 /** Nome da empresa como marca, com "gestão." embaixo. */
 function Wordmark({ compact }) {
   const { me } = useSession();
-  const h = compact ? 22 : 30;
+  const h = compact ? 20 : 30;
   return (
-    <ButtonBase component={Link} to="/inicio" aria-label={`Mokka, ${me.company.tradeName}, início`} sx={{ borderRadius: 3, px: 0.5, justifyContent: "flex-start", minWidth: 0, color: "inherit" }}>
-      <Box sx={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start" }}>
+    <ButtonBase component={Link} to="/inicio" aria-label={`Mokka, ${me.company.tradeName}, início`} sx={{ borderRadius: 3, px: 0.5, justifyContent: "flex-start", minWidth: 0, maxWidth: "100%", color: "inherit" }}>
+      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0, maxWidth: "100%" }}>
         {/* Logo como máscara: fica azul no tema claro e creme no escuro. */}
         <Box
           role="img"
           aria-label="Mokka"
-          sx={{ width: Math.round((h * 1047) / 190), height: h, bgcolor: "primary.main", maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }}
+          sx={{ width: Math.round((h * 1047) / 190), maxWidth: "100%", aspectRatio: "1047 / 190", bgcolor: "primary.main", maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }}
         />
         {me.company.settings?.demo && (
-          <Typography sx={{ fontSize: compact ? 10 : 11.5, lineHeight: 1.1, mt: 0.5, fontWeight: 500, whiteSpace: "nowrap", color: "text.secondary" }}>demonstração · {me.company.tradeName}</Typography>
+          <Typography sx={{ fontSize: compact ? 10 : 11.5, lineHeight: 1.1, mt: 0.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", color: "text.secondary" }}>demonstração · {me.company.tradeName}</Typography>
         )}
       </Box>
     </ButtonBase>
@@ -369,15 +369,15 @@ function AppShell({ children }) {
             </Box>
           </Box>
           <TopPills items={topItems} pathname={pathname} />
-          <Stack direction="row" spacing={{ xs: 0.5, sm: 1 }} sx={{ flex: 1, justifyContent: "flex-end", alignItems: "center" }}>
+          <Stack direction="row" spacing={1} sx={{ flex: { xs: "0 0 auto", md: 1 }, justifyContent: "flex-end", alignItems: "center" }}>
             <Tooltip title="Buscar (Ctrl K)">
-              <IconButton aria-label="Buscar" onClick={() => setSearchOpen(true)} sx={{ ...roundIcon, width: { xs: 40, md: 50 }, height: { xs: 40, md: 50 } }}>
+              <IconButton aria-label="Buscar" onClick={() => setSearchOpen(true)} sx={{ ...roundIcon, width: { xs: 38, md: 50 }, height: { xs: 38, md: 50 } }}>
                 <SearchRounded />
               </IconButton>
             </Tooltip>
             {can(role, "assistente") && (
               <Tooltip title="Assistente de IA">
-                <IconButton aria-label="Assistente de IA" onClick={() => setAssistantOpen(true)} sx={{ ...roundIcon, width: { xs: 40, md: 50 }, height: { xs: 40, md: 50 } }}>
+                <IconButton aria-label="Assistente de IA" onClick={() => setAssistantOpen(true)} sx={{ ...roundIcon, width: { xs: 38, md: 50 }, height: { xs: 38, md: 50 } }}>
                   <SmartToyOutlined />
                 </IconButton>
               </Tooltip>
@@ -408,7 +408,7 @@ function AppShell({ children }) {
         sx={{ display: { xs: "block", md: "none" }, position: "fixed", left: 12, right: 12, bottom: "calc(12px + env(safe-area-inset-bottom))", zIndex: (t) => t.zIndex.appBar }}
       >
         <Paper sx={{ borderRadius: "26px", border: 1, borderColor: "divider", boxShadow: "0 10px 30px rgba(15,30,40,.12)", overflow: "hidden", p: 0.75 }}>
-          <BottomNavigation showLabels value={bottomValue} sx={{ height: 62, bgcolor: "transparent", gap: 0.5 }}>
+          <BottomNavigation showLabels value={bottomValue} sx={{ height: 62, bgcolor: "transparent", gap: 1 }}>
             {[...bottomItems, { key: "mais", label: "Mais" }].map((item) => {
               const active = bottomValue === item.key;
               const common = {
@@ -492,7 +492,7 @@ function QuickCreate({ role }) {
         <IconButton
           aria-label="Criar"
           onClick={(e) => setAnchor(e.currentTarget)}
-          sx={{ width: { xs: 40, md: 50 }, height: { xs: 40, md: 50 }, bgcolor: "primary.main", color: "primary.contrastText", "&:hover": { bgcolor: "primary.light" } }}
+          sx={{ width: { xs: 38, md: 50 }, height: { xs: 38, md: 50 }, bgcolor: "primary.main", color: "primary.contrastText", "&:hover": { bgcolor: "primary.light" } }}
         >
           <AddRounded />
         </IconButton>
@@ -523,7 +523,7 @@ function NotificationsButton() {
         <IconButton
           aria-label={`Notificações${unread ? `, ${unread} não lidas` : ""}`}
           onClick={(e) => setAnchor(e.currentTarget)}
-          sx={{ ...roundIcon, width: { xs: 40, md: 50 }, height: { xs: 40, md: 50 } }}
+          sx={{ ...roundIcon, width: { xs: 38, md: 50 }, height: { xs: 38, md: 50 } }}
         >
           <Badge variant="dot" invisible={!unread} color="error" overlap="circular" sx={{ "& .MuiBadge-dot": { width: 9, height: 9, borderRadius: "50%", border: "2px solid var(--mui-palette-background-paper)" } }}>
             <NotificationsNoneRounded />
@@ -591,7 +591,7 @@ function UserMenu() {
   return (
     <>
       <ButtonBase aria-label="Menu do perfil" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: "18px", gap: 1.25, pl: 0.5, pr: { xs: 0.5, xl: 1 }, py: 0.5, textAlign: "left" }}>
-        <Avatar src={user.image ?? undefined} sx={{ width: { xs: 40, md: 50 }, height: { xs: 40, md: 50 }, fontSize: 17, bgcolor: "secondary.main" }}>
+        <Avatar src={user.image ?? undefined} sx={{ width: { xs: 38, md: 50 }, height: { xs: 38, md: 50 }, fontSize: 17, bgcolor: "secondary.main" }}>
           {initials(user.name)}
         </Avatar>
         <Box sx={{ display: { xs: "none", xl: "block" }, minWidth: 0 }}>

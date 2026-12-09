@@ -428,7 +428,7 @@ function CalendarPicker({ value, onPick }) {
           <ChevronRightRounded />
         </IconButton>
       </Stack>
-      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 0.25, textAlign: "center" }}>
+      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", rowGap: 1, textAlign: "center" }}>
         {WEEKDAYS.map((w, i) => (
           <Typography key={i} color="text.secondary" sx={{ fontSize: 12.5, fontWeight: 600, py: 0.5 }}>
             {w}
@@ -444,8 +444,8 @@ function CalendarPicker({ value, onPick }) {
               aria-label={isoToBr(iso(d))}
               sx={{
                 justifySelf: "center",
-                width: 38,
-                height: 38,
+                width: 32,
+                height: 32,
                 borderRadius: "50%",
                 fontSize: 14.5,
                 fontFamily: "inherit",

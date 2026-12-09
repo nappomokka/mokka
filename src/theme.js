@@ -138,7 +138,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: { minHeight: 0, borderBottom: "0 !important" },
         indicator: { display: "none" },
-        flexContainer: { gap: 8 },
+        list: { gap: 8 },
         scrollButtons: { borderRadius: 15 },
       },
     },
@@ -164,7 +164,7 @@ export const theme = createTheme({
     },
     MuiToggleButtonGroup: {
       styleOverrides: {
-        root: { gap: 6, borderRadius: 13 },
+        root: { gap: 8, borderRadius: 13 },
         grouped: { border: "1px solid var(--mui-palette-divider) !important", borderRadius: "13px !important", margin: "0 !important" },
       },
     },
