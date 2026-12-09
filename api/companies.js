@@ -1,6 +1,6 @@
 // Empresas: criar (onboarding), dados, logo, troca da empresa ativa e resumo do início.
 //   GET  /api/companies?action=get | overview | demo-status
-//   POST /api/companies?action=update | settings | switch | logo | remove-logo | demo-create | demo-remove
+//   POST /api/companies?action=update | settings | brand | switch | logo | remove-logo | demo-create | demo-remove
 import { getContext, requireUser, userCompanies } from "./_lib/auth.js";
 import { audit, one, query, tx } from "./_lib/db.js";
 import { fileUrl, HttpError, json, notFoundAction, readImage, readJson, requireUuid, route } from "./_lib/http.js";
@@ -88,9 +88,31 @@ export const { GET, POST } = route({
   },
 
   async POST(request, { action }) {
+    if (action === "brand") {
+      // Cores da marca (Configurações › Aparência). null volta para o padrão Mokka.
+      const ctx = await getContext(request, "empresa", "write");
+      const body = await readJson(request);
+      const hex = (v, label) => {
+        if (v === null || v === undefined || v === "") return null;
+        if (typeof v !== "string" || !/^#[0-9a-f]{6}$/i.test(v)) throw new HttpError(400, `${label}: use uma cor no formato #RRGGBB.`);
+        return v.toLowerCase();
+      };
+      const brand = {
+        primary: hex(body.primary, "Cor principal"),
+        background: hex(body.background, "Cor de fundo"),
+        darkPrimary: hex(body.darkPrimary, "Cor principal no modo escuro"),
+      };
+      const clean = Object.fromEntries(Object.entries(brand).filter(([, v]) => v));
+      await tx(async (db) => {
+        await db.query("update companies set settings = coalesce(settings, '{}'::jsonb) || jsonb_build_object('brand', $2::jsonb), updated_at = now() where id = $1", [ctx.companyId, clean]);
+        await audit(db, ctx, "update", "company_brand", ctx.companyId, clean);
+      });
+      return json({ ok: true, brand: clean, message: Object.keys(clean).length ? "Cores salvas." : "Cores do Mokka restauradas." });
+    }
+
     if (action === "logo" || action === "remove-logo") {
       const ctx = await getContext(request, "empresa", "write");
-      const image = action === "logo" ? await readImage(request) : null;
+      const image = action === "logo" ? await readImage(request, { svg: true }) : null;
       await tx(async (db) => {
         const current = await db.one("select logo_file_id from companies where id = $1 for update", [ctx.companyId]);
         let newId = null;

@@ -9,18 +9,42 @@ import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 const DARK_INK = "#223883"; // azul Mokka
 const CREAM = "#e9e1d0"; // creme Mokka
 
-export const theme = createTheme({
+export const BRAND_DEFAULTS = { primary: DARK_INK, background: "#eef1f8", darkPrimary: CREAM };
+export const isHex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const toHex = (c) => `#${c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("")}`;
+/** Mistura duas cores (t = 0 fica na primeira, 1 na segunda). */
+export const mix = (a, b, t) => toHex(rgb(a).map((v, i) => v + (rgb(b)[i] - v) * t));
+/** Luminância relativa (0 = preto, 1 = branco). */
+export function luminance(hex) {
+  const [r, g, b] = rgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+/** Texto que fica legível em cima da cor (branco ou quase preto). */
+export const contrastOn = (hex) => (luminance(hex) > 0.4 ? "#111a1c" : "#ffffff");
+
+/** Tema com as cores da empresa (Configurações › Aparência). Sem cores salvas, usa o azul e o creme Mokka. */
+export function makeTheme(brand) {
+  const primary = isHex(brand?.primary) ? brand.primary : DARK_INK;
+  const background = isHex(brand?.background) ? brand.background : BRAND_DEFAULTS.background;
+  const darkPrimary = isHex(brand?.darkPrimary) ? brand.darkPrimary : isHex(brand?.primary) ? mix(primary, "#ffffff", 0.55) : CREAM;
+  const tooltipBg = luminance(primary) < 0.3 ? primary : "#1d2330";
+  return createTheme({
   cssVariables: { colorSchemeSelector: "class" },
   colorSchemes: {
     light: {
       palette: {
-        primary: { main: DARK_INK, light: "#3a51a3", dark: "#17285f", contrastText: "#ffffff" },
+        primary: { main: primary, light: mix(primary, "#ffffff", 0.16), dark: mix(primary, "#000000", 0.3), contrastText: contrastOn(primary) },
         secondary: { main: "#5b6b77", contrastText: "#ffffff" },
         error: { main: "#e5484d" },
         warning: { main: "#f2911b", contrastText: "#ffffff" },
         success: { main: "#1fa463" },
         info: { main: "#1e8ef0" },
-        background: { default: "#eef1f8", paper: "#ffffff" },
+        background: { default: background, paper: "#ffffff" },
         text: { primary: "#111a1c", secondary: "#5f6b73" },
         divider: "rgba(17, 26, 28, 0.08)",
         action: { hover: "rgba(17, 26, 28, 0.04)", selected: "rgba(17, 26, 28, 0.06)" },
@@ -28,7 +52,7 @@ export const theme = createTheme({
     },
     dark: {
       palette: {
-        primary: { main: CREAM, light: "#f6f1e6", dark: "#cfc4ad", contrastText: DARK_INK },
+        primary: { main: darkPrimary, light: mix(darkPrimary, "#ffffff", 0.4), dark: mix(darkPrimary, "#000000", 0.12), contrastText: contrastOn(darkPrimary) === "#ffffff" ? "#ffffff" : luminance(primary) < 0.3 ? primary : "#111a1c" },
         secondary: { main: "#9fb0bb", contrastText: "#0d1417" },
         error: { main: "#ff7b80" },
         warning: { main: "#ffb45c", contrastText: "#1a1205" },
@@ -184,13 +208,16 @@ export const theme = createTheme({
       },
     },
     MuiListItemButton: { styleOverrides: { root: { borderRadius: 17 } } },
-    MuiTooltip: { defaultProps: { arrow: true }, styleOverrides: { tooltip: { borderRadius: 7, fontSize: 13, backgroundColor: DARK_INK } } },
+    MuiTooltip: { defaultProps: { arrow: true }, styleOverrides: { tooltip: { borderRadius: 7, fontSize: 13, backgroundColor: tooltipBg } } },
     MuiAlert: { styleOverrides: { root: { borderRadius: 14 } } },
     MuiLinearProgress: { styleOverrides: { root: { borderRadius: 999 }, bar: { borderRadius: 999 } } },
     MuiTableCell: { styleOverrides: { root: { borderColor: "var(--mui-palette-divider)" }, head: { fontSize: "0.85rem" } } },
     MuiSnackbarContent: { styleOverrides: { root: { borderRadius: 15 } } },
   },
 });
+}
+
+export const theme = makeTheme();
 
 export const INK = DARK_INK;
 

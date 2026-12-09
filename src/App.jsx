@@ -75,7 +75,7 @@ import { Stock } from "./Stock";
 import { Suppliers } from "./Suppliers";
 import { Tasks } from "./Tasks";
 import { can, formatDateTime, initials, NAV_ITEMS, ROLE_LABELS } from "./shared";
-import { theme } from "./theme";
+import { makeTheme } from "./theme";
 import { Loading, ThemeToggle, ToastProvider } from "./ui";
 
 /* ---------- Sessão ---------- */
@@ -83,8 +83,30 @@ import { Loading, ThemeToggle, ToastProvider } from "./ui";
 const SessionContext = createContext(null);
 export const useSession = () => useContext(SessionContext);
 
-function SessionProvider({ children }) {
+/* ---------- Marca da empresa (cores) ---------- */
+
+const BRAND_KEY = "mokka-marca";
+const BrandContext = createContext(() => {});
+/** Aplica na hora as cores da marca (usado em Configurações › Aparência). */
+export const useSetBrand = () => useContext(BrandContext);
+
+function readBrand() {
+  try {
+    return JSON.parse(localStorage.getItem(BRAND_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function SessionProvider({ children, onBrand }) {
   const [state, setState] = useState({ loading: true, me: null, error: null });
+  const brand = state.me?.company?.settings?.brand;
+  const brandKey = JSON.stringify(brand ?? null);
+  useEffect(() => {
+    if (state.loading) return;
+    onBrand(brand ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brandKey, state.loading]);
   const refresh = useCallback(async () => {
     try {
       const me = await api("/api/auth?action=me");
@@ -117,15 +139,32 @@ export async function signOut(_navigate, _refresh, to = "/entrar") {
 /* ---------- Rotas ---------- */
 
 export default function App() {
+  // Guarda as cores da última empresa aberta para não piscar o azul padrão ao recarregar.
+  const [brand, setBrandState] = useState(readBrand);
+  const setBrand = useCallback((next) => {
+    setBrandState(next);
+    try {
+      if (next && Object.keys(next).length) localStorage.setItem(BRAND_KEY, JSON.stringify(next));
+      else localStorage.removeItem(BRAND_KEY);
+    } catch {
+      /* navegador sem armazenamento */
+    }
+  }, []);
+  const theme = useMemo(() => makeTheme(brand), [brand]);
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme.colorSchemes.light.palette.primary.main);
+  }, [theme]);
   return (
     <ThemeProvider theme={theme} defaultMode="system" disableTransitionOnChange>
       <InitColorSchemeScript attribute="class" defaultMode="system" />
       <CssBaseline enableColorScheme />
-      <ToastProvider>
-        <SessionProvider>
-          <AppRoutes />
-        </SessionProvider>
-      </ToastProvider>
+      <BrandContext value={setBrand}>
+        <ToastProvider>
+          <SessionProvider onBrand={setBrand}>
+            <AppRoutes />
+          </SessionProvider>
+        </ToastProvider>
+      </BrandContext>
     </ThemeProvider>
   );
 }
@@ -231,19 +270,24 @@ function NavList({ items, pathname, onNavigate }) {
   );
 }
 
-/** Nome da empresa como marca, com "gestão." embaixo. */
+/** Logo no canto superior esquerdo: o da empresa, se houver, ou o Mokka. */
 function Wordmark({ compact }) {
   const { me } = useSession();
   const h = compact ? 20 : 30;
   return (
     <ButtonBase component={Link} to="/inicio" aria-label={`Mokka, ${me.company.tradeName}, início`} sx={{ borderRadius: 3, px: 0.5, justifyContent: "flex-start", minWidth: 0, maxWidth: "100%", color: "inherit" }}>
       <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", minWidth: 0, maxWidth: "100%" }}>
-        {/* Logo como máscara: fica azul no tema claro e creme no escuro. */}
-        <Box
-          role="img"
-          aria-label="Mokka"
-          sx={{ width: Math.round((h * 1047) / 190), maxWidth: "100%", aspectRatio: "1047 / 190", bgcolor: "primary.main", maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }}
-        />
+        {me.company.logoUrl ? (
+          // Logo enviado em Configurações › Aparência, com as cores originais.
+          <Box component="img" src={me.company.logoUrl} alt={me.company.tradeName} sx={{ display: "block", height: compact ? 28 : 42, width: "auto", maxWidth: { xs: "100%", md: 230 }, objectFit: "contain", objectPosition: "left center" }} />
+        ) : (
+          // Logo Mokka como máscara: acompanha a cor principal no tema claro e no escuro.
+          <Box
+            role="img"
+            aria-label="Mokka"
+            sx={{ width: Math.round((h * 1047) / 190), maxWidth: "100%", aspectRatio: "1047 / 190", bgcolor: "primary.main", maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }}
+          />
+        )}
         {me.company.settings?.demo && (
           <Typography sx={{ fontSize: compact ? 10 : 11.5, lineHeight: 1.1, mt: 0.5, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", color: "text.secondary" }}>demonstração · {me.company.tradeName}</Typography>
         )}

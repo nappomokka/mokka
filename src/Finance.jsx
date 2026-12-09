@@ -939,8 +939,8 @@ function CashflowTab({ today }) {
                 <Legend />
                 <Bar dataKey="Entradas" fill="#2e7d5b" radius={[4, 4, 0, 0]} maxBarSize={18} />
                 <Bar dataKey="Saídas" fill="#c0504d" radius={[0, 0, 4, 4]} maxBarSize={18} />
-                <Line dataKey="Realizado" stroke="#223883" strokeWidth={2.5} dot={false} connectNulls={false} />
-                <Line dataKey="Projetado" stroke="#223883" strokeDasharray="6 4" strokeWidth={2} dot={false} connectNulls={false} />
+                <Line dataKey="Realizado" stroke="var(--mui-palette-primary-main)" strokeWidth={2.5} dot={false} connectNulls={false} />
+                <Line dataKey="Projetado" stroke="var(--mui-palette-primary-main)" strokeDasharray="6 4" strokeWidth={2} dot={false} connectNulls={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </Card>

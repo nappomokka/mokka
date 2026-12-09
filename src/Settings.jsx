@@ -1,5 +1,7 @@
 // Configurações: dados da empresa, equipe e categorias.
 import AddRounded from "@mui/icons-material/AddRounded";
+import CheckRounded from "@mui/icons-material/CheckRounded";
+import FileUploadOutlined from "@mui/icons-material/FileUploadOutlined";
 import ContentCopyRounded from "@mui/icons-material/ContentCopyRounded";
 import EditRounded from "@mui/icons-material/EditRounded";
 import MoreVertRounded from "@mui/icons-material/MoreVertRounded";
@@ -7,6 +9,7 @@ import PersonAddRounded from "@mui/icons-material/PersonAddRounded";
 import SubdirectoryArrowRightRounded from "@mui/icons-material/SubdirectoryArrowRightRounded";
 import Alert from "@mui/material/Alert";
 import Avatar from "@mui/material/Avatar";
+import ButtonBase from "@mui/material/ButtonBase";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
@@ -29,10 +32,10 @@ import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Link, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { api } from "./api";
-import { useSession } from "./App";
+import { useSession, useSetBrand } from "./App";
 import {
   BR_STATES,
   can,
@@ -53,7 +56,8 @@ import {
   SEGMENTS,
   TAX_REGIMES,
 } from "./shared";
-import { ConfirmDialog, EmptyState, FieldGrid, FormSection, ImageUpload, Loading, NoAccess, PageHeader, SubmitButton, useAction, useApi, useToast } from "./ui";
+import { ConfirmDialog, EmptyState, FieldGrid, FormSection, Loading, NoAccess, PageHeader, shrink, SubmitButton, useAction, useApi, useToast } from "./ui";
+import { BRAND_DEFAULTS, contrastOn, isHex, mix } from "./theme";
 
 /* ================================================================== */
 /* Empresa                                                             */
@@ -180,18 +184,6 @@ function CompanyForm({ initial, logoUrl, readOnly, onSaved }) {
       <Stack spacing={2}>
         {readOnly && <Alert severity="info">Somente o proprietário pode alterar os dados da empresa.</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
-        <FormSection title="Logotipo" description="Usado no menu, nos convites e futuramente nos relatórios em PDF.">
-          <ImageUpload
-            src={logoUrl}
-            fallback={initials(values.tradeName)}
-            label={values.tradeName || "Empresa"}
-            uploadPath="/api/companies?action=logo"
-            removePath="/api/companies?action=remove-logo"
-            onDone={onSaved}
-            disabled={readOnly}
-            variant="rounded"
-          />
-        </FormSection>
         <FormSection title="Identificação">
           <CompanyIdentityFields values={values} set={set} errors={errors} readOnly={readOnly} />
         </FormSection>
@@ -950,6 +942,312 @@ export function CategoriesPage() {
 }
 
 /* ================================================================== */
+/* Aparência: logo e cores da marca                                    */
+/* ================================================================== */
+
+const PRIMARY_PRESETS = [
+  ["Azul Mokka", "#223883"],
+  ["Grafite", "#2b2f36"],
+  ["Verde", "#1f6b4f"],
+  ["Petróleo", "#0f5c6e"],
+  ["Vinho", "#7a1f3d"],
+  ["Terracota", "#b4532a"],
+  ["Roxo", "#5b3cc4"],
+  ["Mostarda", "#a8740a"],
+];
+const BACKGROUND_PRESETS = [
+  ["Azul claro", "#eef1f8"],
+  ["Cinza", "#f1f2f4"],
+  ["Areia", "#f5f1ea"],
+  ["Verde claro", "#eef4f0"],
+  ["Rosa claro", "#f8eff1"],
+  ["Branco", "#fafafa"],
+];
+const DARK_PRESETS = [
+  ["Creme Mokka", "#e9e1d0"],
+  ["Azul claro", "#a9b8ee"],
+  ["Verde claro", "#9fd8bd"],
+  ["Rosa claro", "#f1b6c6"],
+  ["Laranja claro", "#f5c29f"],
+  ["Branco", "#f4f4f4"],
+];
+
+/** Escolha de cor: amostra que abre o seletor, código #RRGGBB e sugestões prontas. */
+function ColorField({ label, description, value, onChange, presets, autoValue, disabled }) {
+  const picker = useRef(null);
+  const [text, setText] = useState(value || "");
+  const shown = value || autoValue;
+  const set = (v) => {
+    setText(v);
+    onChange(v);
+  };
+  return (
+    <Box>
+      <Typography variant="subtitle2">{label}</Typography>
+      {description && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+          {description}
+        </Typography>
+      )}
+      <Stack direction="row" spacing={1.5} sx={{ mt: 1.5, alignItems: "center", flexWrap: "wrap", rowGap: 1.5 }}>
+        <ButtonBase
+          aria-label={`Escolher ${label.toLowerCase()}`}
+          disabled={disabled}
+          onClick={() => picker.current?.click()}
+          sx={{ width: 52, height: 52, borderRadius: "14px", bgcolor: shown, border: 1, borderColor: "divider", position: "relative", flexShrink: 0 }}
+        >
+          <input
+            ref={picker}
+            type="color"
+            value={shown}
+            onChange={(e) => set(e.target.value)}
+            tabIndex={-1}
+            aria-hidden="true"
+            style={{ position: "absolute", inset: 0, opacity: 0, width: "100%", height: "100%", pointerEvents: "none", border: 0, padding: 0 }}
+          />
+        </ButtonBase>
+        <TextField
+          label="Código"
+          value={text}
+          disabled={disabled}
+          placeholder={autoValue ? `${autoValue} (automática)` : "#RRGGBB"}
+          onChange={(e) => {
+            const v = `#${e.target.value.replace(/[^0-9a-f]/gi, "").slice(0, 6)}`.toLowerCase();
+            setText(v === "#" ? "" : v);
+            if (isHex(v)) onChange(v);
+            else if (v === "#" && autoValue) onChange("");
+          }}
+          error={text.length > 0 && !isHex(text)}
+          sx={{ width: 190 }}
+          slotProps={{ htmlInput: { maxLength: 7, spellCheck: false, style: { fontFeatureSettings: '"tnum" 1' } } }}
+        />
+        {autoValue && value && (
+          <Button size="small" disabled={disabled} onClick={() => set("")}>
+            Usar automática
+          </Button>
+        )}
+      </Stack>
+      <Stack direction="row" sx={{ mt: 1.5, flexWrap: "wrap", gap: 1.5 }}>
+        {presets.map(([name, hex]) => {
+          const active = (shown || "").toLowerCase() === hex;
+          return (
+            <ButtonBase
+              key={hex}
+              disabled={disabled}
+              aria-label={name}
+              title={name}
+              onClick={() => set(hex)}
+              sx={{
+                width: 36,
+                height: 36,
+                borderRadius: "50%",
+                bgcolor: hex,
+                border: 1,
+                borderColor: "divider",
+                outline: active ? "2px solid" : "none",
+                outlineColor: "text.primary",
+                outlineOffset: 2,
+                color: contrastOn(hex),
+              }}
+            >
+              {active && <CheckRounded sx={{ fontSize: 18 }} />}
+            </ButtonBase>
+          );
+        })}
+      </Stack>
+    </Box>
+  );
+}
+
+/** Logo da empresa em formato largo (SVG, PNG, JPG ou WEBP). */
+function LogoUpload({ src, background, disabled, onDone }) {
+  const input = useRef(null);
+  const [pending, setPending] = useState(false);
+  const toast = useToast();
+  async function run(fn) {
+    setPending(true);
+    try {
+      const res = await fn();
+      if (res?.message) toast({ message: res.message });
+      onDone?.();
+    } catch (error) {
+      toast({ message: error.message, severity: "error" });
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <Stack direction={{ xs: "column", sm: "row" }} spacing={2.5} sx={{ alignItems: { sm: "center" } }}>
+      <Box sx={{ width: { xs: "100%", sm: 280 }, height: 110, borderRadius: "17px", bgcolor: background, border: 1, borderColor: "divider", display: "grid", placeItems: "center", p: 2.5, flexShrink: 0 }}>
+        {src ? (
+          <Box component="img" src={src} alt="Logo da empresa" sx={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
+        ) : (
+          <Typography color="text.secondary" sx={{ fontSize: 14, textAlign: "center" }}>
+            Sem logo: o sistema mostra o Mokka
+          </Typography>
+        )}
+      </Box>
+      <Stack spacing={1}>
+        <Stack direction="row" spacing={1.5}>
+          <Button variant="outlined" startIcon={<FileUploadOutlined />} disabled={disabled || pending} onClick={() => input.current?.click()}>
+            {src ? "Trocar logo" : "Enviar logo"}
+          </Button>
+          {src && (
+            <Button color="inherit" disabled={disabled || pending} onClick={() => run(() => api("/api/companies?action=remove-logo", { body: {} }))}>
+              Remover
+            </Button>
+          )}
+        </Stack>
+        <Typography variant="caption" color="text.secondary">
+          SVG, PNG, JPG ou WEBP, até 1 MB. Prefira fundo transparente e formato horizontal.
+        </Typography>
+      </Stack>
+      <input
+        ref={input}
+        type="file"
+        accept="image/svg+xml,image/png,image/jpeg,image/webp"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          run(async () => {
+            const svg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+            const blob = svg ? file : await shrink(file, 900).catch(() => file);
+            const form = new FormData();
+            form.set("file", new File([blob], svg ? "logo.svg" : "logo.webp", { type: svg ? "image/svg+xml" : blob.type || file.type }));
+            return api("/api/companies?action=logo", { form });
+          });
+        }}
+      />
+    </Stack>
+  );
+}
+
+/** Miniatura do sistema com as cores escolhidas, antes de salvar. */
+function BrandPreview({ primary, background, logoUrl }) {
+  const on = contrastOn(primary);
+  return (
+    <Box sx={{ borderRadius: "17px", bgcolor: background, border: 1, borderColor: "divider", p: { xs: 2, sm: 2.5 }, color: "#111a1c" }}>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", justifyContent: "space-between" }}>
+        {logoUrl ? (
+          <Box component="img" src={logoUrl} alt="" sx={{ height: 30, maxWidth: 150, objectFit: "contain" }} />
+        ) : (
+          <Box sx={{ width: 120, height: 22, bgcolor: primary, maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }} />
+        )}
+        <Box sx={{ width: 36, height: 36, borderRadius: "50%", bgcolor: primary, color: on, display: "grid", placeItems: "center", fontSize: 22, lineHeight: 1 }}>+</Box>
+      </Stack>
+      <Stack direction="row" sx={{ mt: 2.5, gap: 1.5, flexWrap: "wrap" }}>
+        {["Este mês", "Mês passado", "Ano"].map((t, i) => (
+          <Box key={t} sx={{ px: 2, py: 0.75, borderRadius: "13px", fontSize: 14, whiteSpace: "nowrap", bgcolor: i === 0 ? primary : "#ffffff", color: i === 0 ? on : "#111a1c", border: 1, borderColor: i === 0 ? primary : "rgba(17,26,28,.12)" }}>
+            {t}
+          </Box>
+        ))}
+      </Stack>
+      <Box sx={{ mt: 2, bgcolor: "#ffffff", borderRadius: "14px", p: 2 }}>
+        <Typography sx={{ fontSize: 13.5, color: "#5f6b73" }}>Receita bruta</Typography>
+        <Typography sx={{ fontSize: 22, fontWeight: 600, whiteSpace: "nowrap" }}>R$ 78.135,77</Typography>
+        <Stack direction="row" sx={{ mt: 1.5, gap: 1.5, flexWrap: "wrap" }}>
+          <Box sx={{ px: 2, py: 0.75, borderRadius: "12px", fontSize: 14, bgcolor: primary, color: on }}>Salvar</Box>
+          <Box sx={{ px: 2, py: 0.75, borderRadius: "12px", fontSize: 14, color: luminanceText(primary), border: 1, borderColor: "rgba(17,26,28,.12)" }}>Ver detalhes</Box>
+        </Stack>
+      </Box>
+    </Box>
+  );
+}
+/** Cor principal como texto sobre branco; se for clara demais, escurece para continuar legível. */
+const luminanceText = (hex) => (contrastOn(hex) === "#ffffff" ? hex : mix(hex, "#000000", 0.45));
+
+function AppearancePage() {
+  const { me, refresh } = useSession();
+  const setBrand = useSetBrand();
+  const toast = useToast();
+  const saved = me.company.settings?.brand ?? {};
+  const [primary, setPrimary] = useState(saved.primary || BRAND_DEFAULTS.primary);
+  const [background, setBackground] = useState(saved.background || BRAND_DEFAULTS.background);
+  const [darkPrimary, setDarkPrimary] = useState(saved.darkPrimary || "");
+  const [pending, setPending] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+  if (!can(me.role, "empresa", "write")) return <NoAccess />;
+  const autoDark = primary === BRAND_DEFAULTS.primary ? BRAND_DEFAULTS.darkPrimary : mix(primary, "#ffffff", 0.55);
+
+  async function save(body) {
+    setPending(true);
+    try {
+      const res = await api("/api/companies?action=brand", { body });
+      setBrand(res.brand);
+      toast({ message: res.message });
+      await refresh();
+      return res;
+    } catch (error) {
+      toast({ message: error.message, severity: "error" });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Stack spacing={2}>
+      <FormSection title="Logo" description="Aparece no canto superior esquerdo do sistema, para toda a equipe.">
+        <LogoUpload src={me.company.logoUrl} background={background} onDone={refresh} />
+      </FormSection>
+      <FormSection
+        title="Cores"
+        description="Valem para todo o sistema e para toda a equipe desta empresa."
+        footer={
+          <>
+            <Button
+              color="inherit"
+              disabled={pending}
+              onClick={async () => {
+                const res = await save({});
+                if (!res) return;
+                setPrimary(BRAND_DEFAULTS.primary);
+                setBackground(BRAND_DEFAULTS.background);
+                setDarkPrimary("");
+                setResetKey((k) => k + 1);
+              }}
+            >
+              Restaurar cores do Mokka
+            </Button>
+            <Button variant="contained" disabled={pending} onClick={() => save({ primary, background, darkPrimary: darkPrimary || null })}>
+              Salvar cores
+            </Button>
+          </>
+        }
+      >
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1fr) minmax(0, 0.9fr)" }, gap: { xs: 3, lg: 4 } }}>
+          <Stack spacing={3.5} key={resetKey}>
+            <ColorField
+              label="Cor principal"
+              description="Botões, abas e itens selecionados do menu."
+              value={primary}
+              onChange={(v) => setPrimary(v || BRAND_DEFAULTS.primary)}
+              presets={PRIMARY_PRESETS}
+            />
+            <ColorField label="Cor de fundo" description="Fundo das páginas no tema claro." value={background} onChange={(v) => setBackground(v || BRAND_DEFAULTS.background)} presets={BACKGROUND_PRESETS} />
+            <ColorField
+              label="Cor principal no tema escuro"
+              description="Use um tom claro. Sem escolher, o sistema calcula a partir da cor principal."
+              value={darkPrimary}
+              onChange={setDarkPrimary}
+              presets={DARK_PRESETS}
+              autoValue={autoDark}
+            />
+          </Stack>
+          <Box>
+            <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
+              Prévia
+            </Typography>
+            <BrandPreview primary={primary} background={background} logoUrl={me.company.logoUrl} />
+          </Box>
+        </Box>
+      </FormSection>
+    </Stack>
+  );
+}
+
+/* ================================================================== */
 /* Página de configurações                                             */
 /* ================================================================== */
 
@@ -960,11 +1258,12 @@ export function Settings() {
     { to: "/configuracoes", label: "Empresa" },
     ...(can(me.role, "usuarios") ? [{ to: "/configuracoes/usuarios", label: "Usuários" }] : []),
     { to: "/configuracoes/categorias", label: "Categorias" },
+    ...(can(me.role, "empresa", "write") ? [{ to: "/configuracoes/aparencia", label: "Aparência" }] : []),
   ];
   const value = tabs.find((t) => t.to !== "/configuracoes" && pathname.startsWith(t.to))?.to ?? "/configuracoes";
   return (
     <>
-      <PageHeader title="Configurações" subtitle="Dados da empresa, equipe e categorias usadas em todo o sistema." />
+      <PageHeader title="Configurações" subtitle="Dados da empresa, equipe, categorias e a aparência do sistema." />
       <Tabs value={value} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 3, borderBottom: 1, borderColor: "divider" }}>
         {tabs.map((t) => (
           <Tab key={t.to} value={t.to} label={t.label} component={Link} to={t.to} />
@@ -974,6 +1273,7 @@ export function Settings() {
         <Route index element={<CompanyPage />} />
         <Route path="usuarios" element={<MembersPage />} />
         <Route path="categorias" element={<CategoriesPage />} />
+        <Route path="aparencia" element={<AppearancePage />} />
       </Routes>
     </>
   );

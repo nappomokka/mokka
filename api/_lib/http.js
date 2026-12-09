@@ -76,7 +76,8 @@ export const notFoundAction = () => {
 };
 
 /** Lê uma imagem enviada (FormData "file") e confere o tipo real pela assinatura. */
-export async function readImage(request) {
+/** Imagem enviada por FormData ("file"). Com { svg: true } também aceita SVG (usado no logo; servido com CSP que bloqueia scripts). */
+export async function readImage(request, { svg = false } = {}) {
   const form = await request.formData();
   const file = form.get("file");
   if (!file || typeof file === "string") throw new HttpError(400, "Selecione uma imagem.");
@@ -86,8 +87,10 @@ export async function readImage(request) {
   const png = data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   const jpg = data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
   const webp = data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP";
-  const mimeType = png ? "image/png" : jpg ? "image/jpeg" : webp ? "image/webp" : null;
-  if (!mimeType) throw new HttpError(400, "Use uma imagem PNG, JPG ou WEBP.");
+  const head = svg ? data.toString("utf8", 0, Math.min(data.length, 2048)).replace(/^\uFEFF/, "").trimStart() : "";
+  const isSvg = svg && (head.startsWith("<svg") || (head.startsWith("<?xml") && head.includes("<svg")));
+  const mimeType = png ? "image/png" : jpg ? "image/jpeg" : webp ? "image/webp" : isSvg ? "image/svg+xml" : null;
+  if (!mimeType) throw new HttpError(400, svg ? "Use uma imagem SVG, PNG, JPG ou WEBP." : "Use uma imagem PNG, JPG ou WEBP.");
   return { data, mimeType };
 }
 
