@@ -4,22 +4,23 @@ import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 
 /**
  * Visual do painel: fundo cinza-azulado claro, cartões brancos bem arredondados,
- * botões e filtros em pílula, ativo em verde-petróleo quase preto e ícones em círculos.
+ * botões e filtros em pílula, ativo no azul da marca Mokka e ícones em círculos.
  */
-const DARK_INK = "#0f2a2c";
+const DARK_INK = "#223883"; // azul Mokka
+const CREAM = "#e9e1d0"; // creme Mokka
 
 export const theme = createTheme({
   cssVariables: { colorSchemeSelector: "class" },
   colorSchemes: {
     light: {
       palette: {
-        primary: { main: DARK_INK, light: "#2c4a4c", dark: "#081c1d", contrastText: "#ffffff" },
+        primary: { main: DARK_INK, light: "#3a51a3", dark: "#17285f", contrastText: "#ffffff" },
         secondary: { main: "#5b6b77", contrastText: "#ffffff" },
         error: { main: "#e5484d" },
         warning: { main: "#f2911b", contrastText: "#ffffff" },
         success: { main: "#1fa463" },
         info: { main: "#1e8ef0" },
-        background: { default: "#eef1f6", paper: "#ffffff" },
+        background: { default: "#eef1f8", paper: "#ffffff" },
         text: { primary: "#111a1c", secondary: "#5f6b73" },
         divider: "rgba(17, 26, 28, 0.08)",
         action: { hover: "rgba(17, 26, 28, 0.04)", selected: "rgba(17, 26, 28, 0.06)" },
@@ -27,7 +28,7 @@ export const theme = createTheme({
     },
     dark: {
       palette: {
-        primary: { main: "#e8f1f1", light: "#ffffff", dark: "#c3d2d2", contrastText: DARK_INK },
+        primary: { main: CREAM, light: "#f6f1e6", dark: "#cfc4ad", contrastText: DARK_INK },
         secondary: { main: "#9fb0bb", contrastText: "#0d1417" },
         error: { main: "#ff7b80" },
         warning: { main: "#ffb45c", contrastText: "#1a1205" },

@@ -230,15 +230,19 @@ function NavList({ items, pathname, onNavigate }) {
 /** Nome da empresa como marca, com "gestão." embaixo. */
 function Wordmark({ compact }) {
   const { me } = useSession();
-  const name = me.company.tradeName;
+  const h = compact ? 22 : 30;
   return (
-    <ButtonBase component={Link} to="/inicio" aria-label={`${name}, início`} sx={{ borderRadius: 3, px: 0.5, justifyContent: "flex-start", minWidth: 0, color: "inherit" }}>
-      {me.company.logoUrl && <Avatar src={me.company.logoUrl} variant="rounded" sx={{ width: compact ? 34 : 42, height: compact ? 34 : 42, mr: 1.25, borderRadius: 3 }} />}
-      <Box sx={{ minWidth: 0, display: "inline-flex", flexDirection: "column", alignItems: "flex-end" }}>
-        <Typography noWrap sx={{ fontWeight: 600, fontSize: compact ? 22 : 30, letterSpacing: "-0.045em", lineHeight: 1, maxWidth: compact ? 180 : 280 }}>
-          {name.toLowerCase()}
-        </Typography>
-        <Typography sx={{ fontSize: compact ? 10 : 11.5, lineHeight: 1.1, mt: 0.25, fontWeight: 500, whiteSpace: "nowrap" }}>{me.company.settings?.demo ? (compact ? "demo · gestão." : "demonstração · gestão.") : "gestão."}</Typography>
+    <ButtonBase component={Link} to="/inicio" aria-label={`Mokka, ${me.company.tradeName}, início`} sx={{ borderRadius: 3, px: 0.5, justifyContent: "flex-start", minWidth: 0, color: "inherit" }}>
+      <Box sx={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start" }}>
+        {/* Logo como máscara: fica azul no tema claro e creme no escuro. */}
+        <Box
+          role="img"
+          aria-label="Mokka"
+          sx={{ width: Math.round((h * 1047) / 190), height: h, bgcolor: "primary.main", maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }}
+        />
+        {me.company.settings?.demo && (
+          <Typography sx={{ fontSize: compact ? 10 : 11.5, lineHeight: 1.1, mt: 0.5, fontWeight: 500, whiteSpace: "nowrap", color: "text.secondary" }}>demonstração · {me.company.tradeName}</Typography>
+        )}
       </Box>
     </ButtonBase>
   );
