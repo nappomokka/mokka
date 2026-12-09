@@ -1,0 +1,820 @@
+// Configurações: dados da empresa, equipe e categorias.
+import AddRounded from "@mui/icons-material/AddRounded";
+import ContentCopyRounded from "@mui/icons-material/ContentCopyRounded";
+import EditRounded from "@mui/icons-material/EditRounded";
+import MoreVertRounded from "@mui/icons-material/MoreVertRounded";
+import PersonAddRounded from "@mui/icons-material/PersonAddRounded";
+import SubdirectoryArrowRightRounded from "@mui/icons-material/SubdirectoryArrowRightRounded";
+import Alert from "@mui/material/Alert";
+import Avatar from "@mui/material/Avatar";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import Chip from "@mui/material/Chip";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import Divider from "@mui/material/Divider";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import IconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import Radio from "@mui/material/Radio";
+import RadioGroup from "@mui/material/RadioGroup";
+import Stack from "@mui/material/Stack";
+import Switch from "@mui/material/Switch";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import { Fragment, useState } from "react";
+import { Link, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
+import { api } from "./api";
+import { useSession } from "./App";
+import {
+  BR_STATES,
+  can,
+  CATEGORY_KIND_LABELS,
+  CATEGORY_KINDS,
+  DRE_LINE_LABEL,
+  dreLinesFor,
+  formatDate,
+  formatDocument,
+  formatPhone,
+  formatPostalCode,
+  initials,
+  mask,
+  onlyDigits,
+  ROLE_DESCRIPTIONS,
+  ROLE_LABELS,
+  ROLES,
+  SEGMENTS,
+  TAX_REGIMES,
+} from "./shared";
+import { EmptyState, FieldGrid, FormSection, ImageUpload, Loading, NoAccess, PageHeader, SubmitButton, useApi, useToast } from "./ui";
+
+/* ================================================================== */
+/* Empresa                                                             */
+/* ================================================================== */
+
+export const EMPTY_COMPANY = {
+  tradeName: "",
+  legalName: "",
+  document: "",
+  stateRegistration: "",
+  segment: "",
+  taxRegime: "",
+  email: "",
+  phone: "",
+  whatsapp: "",
+  postalCode: "",
+  street: "",
+  number: "",
+  complement: "",
+  district: "",
+  city: "",
+  state: "",
+};
+
+export function useCompanyValues(initial) {
+  const [values, setValues] = useState(initial);
+  const set = (key) => (e) => {
+    const raw = e.target.value;
+    const value =
+      key === "document" ? mask.document(raw) : key === "phone" || key === "whatsapp" ? mask.phone(raw) : key === "postalCode" ? mask.postalCode(raw) : raw;
+    setValues((v) => ({ ...v, [key]: value }));
+    if (key === "postalCode" && onlyDigits(value).length === 8) {
+      fetch(`https://viacep.com.br/ws/${onlyDigits(value)}/json/`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data || data.erro) return;
+          setValues((v) => ({
+            ...v,
+            street: v.street || data.logradouro || "",
+            district: v.district || data.bairro || "",
+            city: v.city || data.localidade || "",
+            state: v.state || data.uf || "",
+          }));
+        })
+        .catch(() => {});
+    }
+  };
+  return { values, set };
+}
+
+function useField({ values, set, errors, readOnly }) {
+  return (key, extra = {}) => ({
+    name: key,
+    value: values[key] ?? "",
+    onChange: set(key),
+    error: Boolean(errors?.[key]),
+    helperText: errors?.[key],
+    disabled: readOnly,
+    ...extra,
+  });
+}
+
+export function CompanyIdentityFields(props) {
+  const f = useField(props);
+  return (
+    <FieldGrid>
+      <TextField label="Nome fantasia" required autoComplete="organization" {...f("tradeName")} />
+      <TextField label="Razão social" {...f("legalName")} />
+      <TextField label="CNPJ ou CPF" {...f("document", { slotProps: { htmlInput: { inputMode: "numeric" } } })} />
+      <TextField label="Inscrição estadual" {...f("stateRegistration")} />
+      <TextField select label="Segmento" required {...f("segment")}>
+        {SEGMENTS.map((s) => (
+          <MenuItem key={s} value={s}>
+            {s}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField select label="Regime tributário" {...f("taxRegime")}>
+        <MenuItem value="">
+          <em>Não informado</em>
+        </MenuItem>
+        {TAX_REGIMES.map((s) => (
+          <MenuItem key={s} value={s}>
+            {s}
+          </MenuItem>
+        ))}
+      </TextField>
+    </FieldGrid>
+  );
+}
+
+function CompanyForm({ initial, logoUrl, readOnly, onSaved }) {
+  const toast = useToast();
+  const { values, set } = useCompanyValues({
+    ...initial,
+    document: formatDocument(initial.document),
+    phone: formatPhone(initial.phone),
+    whatsapp: formatPhone(initial.whatsapp),
+    postalCode: formatPostalCode(initial.postalCode),
+  });
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState(null);
+  const [pending, setPending] = useState(false);
+  const f = useField({ values, set, errors, readOnly });
+
+  async function submit(e) {
+    e.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const res = await api("/api/companies?action=update", { body: values });
+      setErrors({});
+      toast({ message: res.message });
+      onSaved();
+    } catch (err) {
+      setError(err.message);
+      setErrors(err.fields ?? {});
+    }
+    setPending(false);
+  }
+
+  return (
+    <form onSubmit={submit} noValidate>
+      <Stack spacing={2}>
+        {readOnly && <Alert severity="info">Somente o proprietário pode alterar os dados da empresa.</Alert>}
+        {error && <Alert severity="error">{error}</Alert>}
+        <FormSection title="Logotipo" description="Usado no menu, nos convites e futuramente nos relatórios em PDF.">
+          <ImageUpload
+            src={logoUrl}
+            fallback={initials(values.tradeName)}
+            label={values.tradeName || "Empresa"}
+            uploadPath="/api/companies?action=logo"
+            removePath="/api/companies?action=remove-logo"
+            onDone={onSaved}
+            disabled={readOnly}
+            variant="rounded"
+          />
+        </FormSection>
+        <FormSection title="Identificação">
+          <CompanyIdentityFields values={values} set={set} errors={errors} readOnly={readOnly} />
+        </FormSection>
+        <FormSection title="Contato">
+          <FieldGrid columns={3}>
+            <TextField label="E-mail" type="email" {...f("email")} />
+            <TextField label="Telefone" {...f("phone", { slotProps: { htmlInput: { inputMode: "tel" } } })} />
+            <TextField label="WhatsApp" {...f("whatsapp", { slotProps: { htmlInput: { inputMode: "tel" } } })} />
+          </FieldGrid>
+        </FormSection>
+        <FormSection
+          title="Endereço"
+          description="Digite o CEP para preencher o endereço automaticamente."
+          footer={!readOnly && <SubmitButton loading={pending}>Salvar alterações</SubmitButton>}
+        >
+          <FieldGrid columns={3}>
+            <TextField label="CEP" {...f("postalCode", { slotProps: { htmlInput: { inputMode: "numeric" } } })} />
+            <TextField label="Rua" {...f("street")} />
+            <TextField label="Número" {...f("number")} />
+            <TextField label="Complemento" {...f("complement")} />
+            <TextField label="Bairro" {...f("district")} />
+            <TextField label="Cidade" {...f("city")} />
+            <TextField select label="UF" {...f("state")}>
+              <MenuItem value="">
+                <em>—</em>
+              </MenuItem>
+              {BR_STATES.map((s) => (
+                <MenuItem key={s} value={s}>
+                  {s}
+                </MenuItem>
+              ))}
+            </TextField>
+          </FieldGrid>
+        </FormSection>
+      </Stack>
+    </form>
+  );
+}
+
+function CompanyPage() {
+  const { me, refresh } = useSession();
+  const { data, error } = useApi("/api/companies?action=get");
+  if (!can(me.role, "empresa")) return <NoAccess />;
+  if (error) return <Alert severity="error">{error.message}</Alert>;
+  if (!data) return <Loading />;
+  return <CompanyForm key={data.company.id} initial={data.company} logoUrl={me.company.logoUrl} readOnly={!can(me.role, "empresa", "write")} onSaved={refresh} />;
+}
+
+/* ================================================================== */
+/* Equipe                                                              */
+/* ================================================================== */
+
+function InviteDialog({ onClose, preset, onCreated }) {
+  const [role, setRole] = useState(preset?.role ?? "gerente");
+  const [email, setEmail] = useState(preset?.email ?? "");
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+  const [fields, setFields] = useState({});
+  const [pending, setPending] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const res = await api("/api/members?action=invite", { body: { email, role } });
+      setResult(res);
+      onCreated();
+    } catch (err) {
+      setError(err.message);
+      setFields(err.fields ?? {});
+    }
+    setPending(false);
+  }
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="sm">
+      {result ? (
+        <>
+          <DialogTitle>Convite criado</DialogTitle>
+          <DialogContent>
+            <Stack spacing={2}>
+              <Alert severity={result.message.startsWith("Convite enviado") ? "success" : "info"}>{result.message}</Alert>
+              <TextField
+                label="Link do convite (vale 7 dias)"
+                value={result.link}
+                slotProps={{
+                  htmlInput: { readOnly: true },
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          aria-label="Copiar link"
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(result.link);
+                            setCopied(true);
+                          }}
+                        >
+                          <ContentCopyRounded />
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+                helperText={copied ? "Link copiado." : "Este link só aparece agora. Para gerar outro, use Reenviar."}
+              />
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button variant="contained" onClick={onClose}>
+              Concluir
+            </Button>
+          </DialogActions>
+        </>
+      ) : (
+        <form onSubmit={submit} noValidate>
+          <DialogTitle>Convidar para a equipe</DialogTitle>
+          <DialogContent>
+            <Stack spacing={2} sx={{ pt: 1 }}>
+              {error && <Alert severity="error">{error}</Alert>}
+              <TextField
+                label="E-mail da pessoa"
+                type="email"
+                required
+                autoFocus
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                error={Boolean(fields.email)}
+                helperText={fields.email}
+              />
+              <Box>
+                <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                  Função
+                </Typography>
+                <RadioGroup value={role} onChange={(e) => setRole(e.target.value)} sx={{ gap: 1 }}>
+                  {ROLES.map((r) => (
+                    <Box
+                      key={r}
+                      component="label"
+                      sx={{
+                        display: "flex",
+                        alignItems: "flex-start",
+                        gap: 1,
+                        p: 1.5,
+                        borderRadius: 3,
+                        border: 1,
+                        borderColor: role === r ? "primary.main" : "divider",
+                        bgcolor: role === r ? "action.selected" : "transparent",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Radio value={r} sx={{ p: 0.5 }} />
+                      <Box>
+                        <Typography sx={{ fontWeight: 600 }}>{ROLE_LABELS[r]}</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {ROLE_DESCRIPTIONS[r]}
+                        </Typography>
+                      </Box>
+                    </Box>
+                  ))}
+                </RadioGroup>
+              </Box>
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={onClose}>Cancelar</Button>
+            <SubmitButton loading={pending} loadingLabel="Enviando…">
+              Enviar convite
+            </SubmitButton>
+          </DialogActions>
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
+function MemberActions({ member, onChanged }) {
+  const [anchor, setAnchor] = useState(null);
+  const [confirm, setConfirm] = useState(false);
+  const toast = useToast();
+  async function run(action, body) {
+    try {
+      const res = await api(`/api/members?action=${action}`, { body: { id: member.id, ...body } });
+      toast({ message: res.message });
+      onChanged();
+    } catch (err) {
+      toast({ message: err.message, severity: "error" });
+    }
+  }
+  return (
+    <>
+      <IconButton aria-label={`Ações para ${member.name}`} onClick={(e) => setAnchor(e.currentTarget)}>
+        <MoreVertRounded />
+      </IconButton>
+      <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            run("update", { status: member.status === "active" ? "disabled" : "active" });
+          }}
+        >
+          {member.status === "active" ? "Desativar acesso" : "Reativar acesso"}
+        </MenuItem>
+        <MenuItem
+          sx={{ color: "error.main" }}
+          onClick={() => {
+            setAnchor(null);
+            setConfirm(true);
+          }}
+        >
+          Remover da empresa
+        </MenuItem>
+      </Menu>
+      <Dialog open={confirm} onClose={() => setConfirm(false)}>
+        <DialogTitle>Remover {member.name}?</DialogTitle>
+        <DialogContent>
+          <Typography>A pessoa perde o acesso a esta empresa. O histórico de ações dela continua registrado.</Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setConfirm(false)}>Cancelar</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => {
+              setConfirm(false);
+              run("remove");
+            }}
+          >
+            Remover
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+}
+
+function MembersPage() {
+  const { me } = useSession();
+  const [params, setParams] = useSearchParams();
+  const allowed = can(me.role, "usuarios", "write");
+  const { data, error, reload } = useApi(allowed ? "/api/members?action=list" : "/api/status");
+  const [dialog, setDialog] = useState(params.get("convidar") === "1" ? { key: 0 } : null);
+  const toast = useToast();
+
+  if (!allowed) return <NoAccess />;
+  if (error) return <Alert severity="error">{error.message}</Alert>;
+  if (!data?.members) return <Loading />;
+
+  async function changeRole(member, role) {
+    try {
+      await api("/api/members?action=update", { body: { id: member.id, role } });
+      toast({ message: "Função atualizada." });
+      reload();
+    } catch (err) {
+      toast({ message: err.message, severity: "error" });
+    }
+  }
+
+  async function revoke(id) {
+    try {
+      const res = await api("/api/members?action=revoke", { body: { id } });
+      toast({ message: res.message });
+      reload();
+    } catch (err) {
+      toast({ message: err.message, severity: "error" });
+    }
+  }
+
+  return (
+    <Stack spacing={3}>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}>
+        <Box>
+          <Typography variant="h2">Equipe</Typography>
+          <Typography color="text.secondary" variant="body2">
+            Cada pessoa vê só o que a função permite. As permissões também são conferidas no servidor.
+          </Typography>
+        </Box>
+        <Button variant="contained" startIcon={<PersonAddRounded />} onClick={() => setDialog({ key: Date.now() })}>
+          Convidar
+        </Button>
+      </Stack>
+
+      <Card>
+        {data.members.map((m, i) => (
+          <Fragment key={m.id}>
+            {i > 0 && <Divider />}
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ p: 2, alignItems: { sm: "center" }, opacity: m.status === "active" ? 1 : 0.6 }}>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flex: 1, minWidth: 0 }}>
+                <Avatar src={m.image ?? undefined} sx={{ bgcolor: "secondary.main" }}>
+                  {initials(m.name)}
+                </Avatar>
+                <Box sx={{ minWidth: 0 }}>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                    <Typography noWrap sx={{ fontWeight: 600 }}>
+                      {m.name}
+                    </Typography>
+                    {m.isMe && <Chip size="small" label="Você" />}
+                    {m.status === "disabled" && <Chip size="small" color="warning" label="Desativado" />}
+                  </Stack>
+                  <Typography noWrap variant="body2" color="text.secondary">
+                    {m.email}
+                  </Typography>
+                </Box>
+              </Stack>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <TextField
+                  select
+                  size="small"
+                  value={m.role}
+                  disabled={m.isMe}
+                  sx={{ width: { xs: "100%", sm: 180 } }}
+                  slotProps={{ htmlInput: { "aria-label": `Função de ${m.name}` } }}
+                  onChange={(e) => changeRole(m, e.target.value)}
+                >
+                  {ROLES.map((r) => (
+                    <MenuItem key={r} value={r}>
+                      {ROLE_LABELS[r]}
+                    </MenuItem>
+                  ))}
+                </TextField>
+                {!m.isMe ? <MemberActions member={m} onChanged={reload} /> : <Box sx={{ width: 40 }} />}
+              </Stack>
+            </Stack>
+          </Fragment>
+        ))}
+      </Card>
+
+      <Box>
+        <Typography variant="h3" sx={{ mb: 1.5 }}>
+          Convites pendentes
+        </Typography>
+        <Card>
+          {data.invites.length === 0 ? (
+            <Typography color="text.secondary" sx={{ p: 3 }}>
+              Nenhum convite pendente.
+            </Typography>
+          ) : (
+            data.invites.map((inv, i) => (
+              <Fragment key={inv.id}>
+                {i > 0 && <Divider />}
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ p: 2, alignItems: { sm: "center" } }}>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography noWrap sx={{ fontWeight: 600 }}>
+                      {inv.email}
+                    </Typography>
+                    <Typography variant="body2" color={inv.expired ? "error" : "text.secondary"}>
+                      {ROLE_LABELS[inv.role]} · {inv.expired ? "expirou em" : "vale até"} {formatDate(inv.expires_at)}
+                    </Typography>
+                  </Box>
+                  <Stack direction="row" spacing={1}>
+                    <Button size="small" variant="outlined" onClick={() => setDialog({ key: Date.now(), preset: { email: inv.email, role: inv.role } })}>
+                      Reenviar
+                    </Button>
+                    <Button size="small" color="inherit" onClick={() => revoke(inv.id)}>
+                      Cancelar
+                    </Button>
+                  </Stack>
+                </Stack>
+              </Fragment>
+            ))
+          )}
+        </Card>
+      </Box>
+
+      {dialog && (
+        <InviteDialog
+          key={dialog.key}
+          preset={dialog.preset}
+          onCreated={reload}
+          onClose={() => {
+            setDialog(null);
+            if (params.get("convidar")) setParams({}, { replace: true });
+          }}
+        />
+      )}
+    </Stack>
+  );
+}
+
+/* ================================================================== */
+/* Categorias                                                          */
+/* ================================================================== */
+
+const KIND_HELP = {
+  despesa: "Cada categoria de despesa aponta para uma linha da DRE. Compras de mercadoria não entram aqui: viram estoque e chegam à DRE pelo CMV.",
+  receita: "Categorias de receita usadas nos lançamentos e no faturamento diário.",
+  fornecedor: "Agrupam fornecedores para filtros e relatórios de compras.",
+  produto: "Agrupam produtos, insumos e materiais no cadastro e no estoque.",
+};
+
+function CategoryDialog({ kind, editing, all, onClose, onSaved }) {
+  const toast = useToast();
+  const [name, setName] = useState(editing?.name ?? "");
+  const [parentId, setParentId] = useState(editing?.parentId ?? "");
+  const [dreLine, setDreLine] = useState(editing?.dreLine ?? "");
+  const [fields, setFields] = useState({});
+  const [error, setError] = useState(null);
+  const [pending, setPending] = useState(false);
+  const lines = dreLinesFor(kind);
+  const hasChildren = editing ? all.some((c) => c.parentId === editing.id) : false;
+
+  async function submit(e) {
+    e.preventDefault();
+    setPending(true);
+    setError(null);
+    try {
+      const res = await api("/api/categories?action=save", { body: { id: editing?.id, kind, name, parentId, dreLine } });
+      toast({ message: res.message });
+      onSaved();
+      onClose();
+    } catch (err) {
+      setError(err.message);
+      setFields(err.fields ?? {});
+      setPending(false);
+    }
+  }
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+      <form onSubmit={submit} noValidate>
+        <DialogTitle>{editing ? "Editar categoria" : `Nova categoria de ${CATEGORY_KIND_LABELS[kind].toLowerCase()}`}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            {error && <Alert severity="error">{error}</Alert>}
+            <TextField label="Nome" required autoFocus value={name} onChange={(e) => setName(e.target.value)} error={Boolean(fields.name)} helperText={fields.name} />
+            {!hasChildren && (
+              <TextField
+                select
+                label="Subcategoria de"
+                value={parentId}
+                onChange={(e) => setParentId(e.target.value)}
+                error={Boolean(fields.parentId)}
+                helperText={fields.parentId ?? "Opcional"}
+              >
+                <MenuItem value="">
+                  <em>Nenhuma (categoria principal)</em>
+                </MenuItem>
+                {all
+                  .filter((c) => c.kind === kind && !c.parentId && c.id !== editing?.id)
+                  .map((c) => (
+                    <MenuItem key={c.id} value={c.id}>
+                      {c.name}
+                    </MenuItem>
+                  ))}
+              </TextField>
+            )}
+            {lines.length > 0 && (
+              <TextField
+                select
+                label="Linha da DRE"
+                value={dreLine}
+                onChange={(e) => setDreLine(e.target.value)}
+                required={!parentId}
+                error={Boolean(fields.dreLine)}
+                helperText={fields.dreLine ?? (parentId ? "Se vazio, usa a linha da categoria principal" : undefined)}
+              >
+                {parentId && (
+                  <MenuItem value="">
+                    <em>Igual à principal</em>
+                  </MenuItem>
+                )}
+                {lines.map((l) => (
+                  <MenuItem key={l.id} value={l.id}>
+                    {l.label}
+                  </MenuItem>
+                ))}
+              </TextField>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={onClose}>Cancelar</Button>
+          <SubmitButton loading={pending}>Salvar</SubmitButton>
+        </DialogActions>
+      </form>
+    </Dialog>
+  );
+}
+
+function CategoryRow({ row, child, canEdit, onEdit, onChanged }) {
+  const toast = useToast();
+  const [pending, setPending] = useState(false);
+  async function toggle(isActive) {
+    setPending(true);
+    try {
+      const res = await api("/api/categories?action=set-active", { body: { id: row.id, isActive } });
+      toast({ message: res.message });
+      onChanged();
+    } catch (err) {
+      toast({ message: err.message, severity: "error" });
+    }
+    setPending(false);
+  }
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: "center", px: 2, py: 1.25, pl: child ? 5 : 2, opacity: row.isActive ? 1 : 0.55 }}>
+      {child && <SubdirectoryArrowRightRounded fontSize="small" sx={{ color: "text.disabled" }} />}
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography sx={{ fontWeight: child ? 400 : 600 }}>{row.name}</Typography>
+        {row.dreLine && (
+          <Typography variant="caption" color="text.secondary">
+            DRE: {DRE_LINE_LABEL[row.dreLine] ?? row.dreLine}
+          </Typography>
+        )}
+      </Box>
+      {!row.isActive && <Chip size="small" label="Inativa" />}
+      {canEdit && (
+        <>
+          <IconButton aria-label={`Editar ${row.name}`} onClick={onEdit} size="small">
+            <EditRounded fontSize="small" />
+          </IconButton>
+          <Switch
+            size="small"
+            checked={row.isActive}
+            disabled={pending}
+            slotProps={{ input: { "aria-label": row.isActive ? `Desativar ${row.name}` : `Ativar ${row.name}` } }}
+            onChange={(e) => toggle(e.target.checked)}
+          />
+        </>
+      )}
+    </Stack>
+  );
+}
+
+function CategoriesPage() {
+  const { me } = useSession();
+  const [params, setParams] = useSearchParams();
+  const allowed = can(me.role, "categorias");
+  const canEdit = can(me.role, "categorias", "write");
+  const { data, error, reload } = useApi(allowed ? "/api/categories?action=list" : "/api/status");
+  const [kind, setKind] = useState("despesa");
+  const [showInactive, setShowInactive] = useState(false);
+  const [dialog, setDialog] = useState(params.get("nova") === "1" && canEdit ? { editing: null, key: 0 } : null);
+
+  if (!allowed) return <NoAccess />;
+  if (error) return <Alert severity="error">{error.message}</Alert>;
+  if (!data?.categories) return <Loading />;
+
+  const rows = data.categories;
+  const visible = rows.filter((r) => r.kind === kind && (showInactive || r.isActive));
+  const tops = visible.filter((r) => !r.parentId);
+
+  return (
+    <Stack spacing={2}>
+      <Tabs value={kind} onChange={(_, v) => setKind(v)} variant="scrollable" allowScrollButtonsMobile>
+        {CATEGORY_KINDS.map((k) => (
+          <Tab key={k} value={k} label={`${CATEGORY_KIND_LABELS[k]} (${rows.filter((r) => r.kind === k && r.isActive).length})`} />
+        ))}
+      </Tabs>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}>
+        <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+          {KIND_HELP[kind]}
+        </Typography>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexShrink: 0 }}>
+          <FormControlLabel control={<Switch checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />} label="Mostrar inativas" />
+          {canEdit && (
+            <Button variant="contained" startIcon={<AddRounded />} onClick={() => setDialog({ editing: null, key: Date.now() })}>
+              Nova
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+      {!canEdit && <Alert severity="info">Sua função permite consultar as categorias, mas não alterá-las.</Alert>}
+      <Card>
+        {tops.length === 0 ? (
+          <EmptyState title="Nenhuma categoria" description="Crie a primeira categoria deste tipo." />
+        ) : (
+          tops.map((top, i) => (
+            <Fragment key={top.id}>
+              {i > 0 && <Divider />}
+              <CategoryRow row={top} canEdit={canEdit} onChanged={reload} onEdit={() => setDialog({ editing: top, key: Date.now() })} />
+              {visible
+                .filter((c) => c.parentId === top.id)
+                .map((c) => (
+                  <CategoryRow key={c.id} row={c} child canEdit={canEdit} onChanged={reload} onEdit={() => setDialog({ editing: c, key: Date.now() })} />
+                ))}
+            </Fragment>
+          ))
+        )}
+      </Card>
+      {dialog && (
+        <CategoryDialog
+          key={dialog.key}
+          kind={kind}
+          editing={dialog.editing}
+          all={rows}
+          onSaved={reload}
+          onClose={() => {
+            setDialog(null);
+            if (params.get("nova")) setParams({}, { replace: true });
+          }}
+        />
+      )}
+    </Stack>
+  );
+}
+
+/* ================================================================== */
+/* Página de configurações                                             */
+/* ================================================================== */
+
+export function Settings() {
+  const { me } = useSession();
+  const { pathname } = useLocation();
+  const tabs = [
+    { to: "/configuracoes", label: "Empresa" },
+    ...(can(me.role, "usuarios") ? [{ to: "/configuracoes/usuarios", label: "Usuários" }] : []),
+    { to: "/configuracoes/categorias", label: "Categorias" },
+  ];
+  const value = tabs.find((t) => t.to !== "/configuracoes" && pathname.startsWith(t.to))?.to ?? "/configuracoes";
+  return (
+    <>
+      <PageHeader title="Configurações" subtitle="Dados da empresa, equipe e categorias usadas em todo o sistema." />
+      <Tabs value={value} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 3, borderBottom: 1, borderColor: "divider" }}>
+        {tabs.map((t) => (
+          <Tab key={t.to} value={t.to} label={t.label} component={Link} to={t.to} />
+        ))}
+      </Tabs>
+      <Routes>
+        <Route index element={<CompanyPage />} />
+        <Route path="usuarios" element={<MembersPage />} />
+        <Route path="categorias" element={<CategoriesPage />} />
+      </Routes>
+    </>
+  );
+}
