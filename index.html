@@ -18,6 +18,8 @@
       /* Reserva o espaço da barra de rolagem: trocar de página não empurra o layout para os lados. */
       html { scrollbar-gutter: stable; overflow-y: scroll; }
       @supports (scrollbar-gutter: stable) { html { overflow-y: auto; } }
+      /* O espaço da barra de rolagem já é reservado acima: anula o recuo que menus e diálogos colocam no body ao abrir (evita o pulo do layout). */
+      body { padding-right: 0 !important; }
       /* Exportar em PDF: imprime só o conteúdo, sem menus. */
       @media print {
         .no-print, aside, header, .MuiBottomNavigation-root { display: none !important; }
