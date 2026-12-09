@@ -35,6 +35,7 @@ import TextField from "@mui/material/TextField";
 import { useColorScheme } from "@mui/material/styles";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -72,25 +73,51 @@ export function ToastProvider({ children }) {
 
 export function PageHeader({ title, subtitle, actions }) {
   return (
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mb: 3, alignItems: { xs: "stretch", sm: "flex-end" }, justifyContent: "space-between" }}>
-      <Box>
-        <Typography variant="h1" component="h1">
-          {title}
-        </Typography>
+    <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ mb: { xs: 2.5, md: 3.5 }, alignItems: { xs: "stretch", md: "flex-end" }, justifyContent: "space-between" }}>
+      <Box sx={{ minWidth: 0 }}>
         {subtitle && (
-          <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+          <Typography color="text.secondary" sx={{ fontSize: { xs: 15, md: 18 }, mb: 0.5 }}>
             {subtitle}
           </Typography>
         )}
+        <Typography variant="h1" component="h1">
+          {title}
+        </Typography>
       </Box>
       {actions && <Stack direction="row" sx={{ flexShrink: 0, flexWrap: "wrap", gap: 1 }}>{actions}</Stack>}
     </Stack>
   );
 }
 
+/** Botão redondo com contorno (ações dos cartões: abrir, filtrar, adicionar). */
+export function CircleButton({ children, label, to, onClick, dark, size = 44, sx }) {
+  const common = {
+    "aria-label": label,
+    onClick,
+    sx: {
+      width: size,
+      height: size,
+      border: 1,
+      borderColor: dark ? "primary.main" : "divider",
+      bgcolor: dark ? "primary.main" : "background.paper",
+      color: dark ? "primary.contrastText" : "text.primary",
+      "&:hover": { bgcolor: dark ? "primary.light" : "action.hover" },
+      ...sx,
+    },
+  };
+  const btn = to ? (
+    <IconButton component={Link} to={to} {...common}>
+      {children}
+    </IconButton>
+  ) : (
+    <IconButton {...common}>{children}</IconButton>
+  );
+  return label ? <Tooltip title={label}>{btn}</Tooltip> : btn;
+}
+
 export function FormSection({ title, description, children, footer }) {
   return (
-    <Card sx={{ p: { xs: 2, sm: 3 } }}>
+    <Card sx={{ p: { xs: 2.25, sm: 3.5 } }}>
       <Typography variant="h3" component="h2">
         {title}
       </Typography>
@@ -138,7 +165,7 @@ export function EmptyState({ icon, title, description, action }) {
   return (
     <Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center", py: 6, px: 2 }}>
       {icon && (
-        <Box sx={{ width: 56, height: 56, borderRadius: 4, display: "grid", placeItems: "center", bgcolor: "action.hover", color: "primary.main" }}>
+        <Box sx={{ width: 64, height: 64, borderRadius: "50%", display: "grid", placeItems: "center", bgcolor: "background.default", color: "text.primary" }}>
           {icon}
         </Box>
       )}
@@ -468,24 +495,22 @@ export function StatusChip({ status, map }) {
 /** Indicador do painel. */
 export function Stat({ label, value, hint, tone, onClick, icon }) {
   const content = (
-    <Box sx={{ p: { xs: 1.75, sm: 2.25 }, height: "100%" }}>
+    <Box sx={{ p: { xs: 2, sm: 2.75 }, height: "100%" }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", color: "text.secondary" }}>
         {icon}
-        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          {label}
-        </Typography>
+        <Typography sx={{ fontSize: { xs: 14, sm: 15 } }}>{label}</Typography>
       </Stack>
-      <Typography sx={{ fontSize: { xs: 19, sm: 21, xl: 23 }, fontWeight: 700, mt: 0.75, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.01em", wordBreak: "break-word", color: tone ? `${tone}.main` : "text.primary" }}>
+      <Typography sx={{ fontSize: { xs: 20, sm: 24, xl: 27 }, fontWeight: 600, mt: 1, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.02em", wordBreak: "break-word", color: tone ? `${tone}.main` : "text.primary" }}>
         {value}
       </Typography>
       {hint && (
-        <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.25 }}>
+        <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5, fontSize: 12.5 }}>
           {hint}
         </Typography>
       )}
     </Box>
   );
-  return <Card sx={{ height: "100%" }}>{onClick ? <ButtonBase onClick={onClick} sx={{ display: "block", width: "100%", height: "100%", textAlign: "left" }}>{content}</ButtonBase> : content}</Card>;
+  return <Card sx={{ height: "100%" }}>{onClick ? <ButtonBase onClick={onClick} sx={{ display: "block", width: "100%", height: "100%", textAlign: "left", borderRadius: "inherit" }}>{content}</ButtonBase> : content}</Card>;
 }
 
 export function StatGrid({ children, min = 200 }) {
@@ -505,7 +530,7 @@ export function DataTable({ columns, rows, onRowClick, getKey = (r) => r.id, emp
           <TableHead>
             <TableRow>
               {columns.map((c) => (
-                <TableCell key={c.key} align={c.align} sx={{ fontWeight: 650, color: "text.secondary", whiteSpace: "nowrap", width: c.width }}>
+                <TableCell key={c.key} align={c.align} sx={{ fontWeight: 500, color: "text.secondary", whiteSpace: "nowrap", width: c.width, "&:first-of-type": { pl: 3 }, "&:last-of-type": { pr: 3 } }}>
                   {c.label}
                 </TableCell>
               ))}
@@ -520,7 +545,7 @@ export function DataTable({ columns, rows, onRowClick, getKey = (r) => r.id, emp
                 sx={{ cursor: onRowClick ? "pointer" : undefined, "&:last-child td": { borderBottom: footer ? undefined : 0 } }}
               >
                 {columns.map((c) => (
-                  <TableCell key={c.key} align={c.align} sx={{ whiteSpace: c.wrap ? "normal" : "nowrap" }}>
+                  <TableCell key={c.key} align={c.align} sx={{ whiteSpace: c.wrap ? "normal" : "nowrap", "&:first-of-type": { pl: 3 }, "&:last-of-type": { pr: 3 } }}>
                     {c.render ? c.render(r) : r[c.key]}
                   </TableCell>
                 ))}
@@ -547,7 +572,7 @@ export function DataTable({ columns, rows, onRowClick, getKey = (r) => r.id, emp
                 component="div"
                 onClick={onRowClick ? () => onRowClick(r) : undefined}
                 disabled={!onRowClick}
-                sx={{ display: "block", width: "100%", textAlign: "left", px: 2, py: 1.5 }}
+                sx={{ display: "block", width: "100%", textAlign: "left", px: 2.25, py: 1.6 }}
               >
                 {mobile(r)}
               </ButtonBase>
@@ -792,14 +817,14 @@ export function Section({ title, action, children, sx, noPadding }) {
   return (
     <Card sx={sx}>
       {(title || action) && (
-        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", px: 2.5, pt: 2, pb: noPadding ? 1.5 : 0, gap: 1 }}>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", px: { xs: 2.25, sm: 3 }, pt: { xs: 2.25, sm: 2.75 }, pb: noPadding ? 1.5 : 0, gap: 1 }}>
           <Typography variant="h3" component="h2">
             {title}
           </Typography>
           {action}
         </Stack>
       )}
-      <Box sx={{ p: noPadding ? 0 : 2.5, pt: noPadding ? 0 : 1.5 }}>{children}</Box>
+      <Box sx={{ px: noPadding ? 0 : { xs: 2.25, sm: 3 }, pb: noPadding ? 0 : { xs: 2.25, sm: 3 }, pt: noPadding ? 0 : 2 }}>{children}</Box>
     </Card>
   );
 }

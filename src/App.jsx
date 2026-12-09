@@ -1,22 +1,22 @@
 // App: tema, sessão, rotas e o "casco" (menu lateral, barra de cima e navegação inferior).
-import AccountBalanceWalletRounded from "@mui/icons-material/AccountBalanceWalletRounded";
+import AccountBalanceWalletOutlined from "@mui/icons-material/AccountBalanceWalletOutlined";
 import AddRounded from "@mui/icons-material/AddRounded";
-import CalendarMonthRounded from "@mui/icons-material/CalendarMonthRounded";
-import DocumentScannerRounded from "@mui/icons-material/DocumentScannerRounded";
-import InsertChartRounded from "@mui/icons-material/InsertChartRounded";
-import Inventory2Rounded from "@mui/icons-material/Inventory2Rounded";
-import LocalShippingRounded from "@mui/icons-material/LocalShippingRounded";
+import CalendarMonthOutlined from "@mui/icons-material/CalendarMonthOutlined";
+import DocumentScannerOutlined from "@mui/icons-material/DocumentScannerOutlined";
+import InsertChartOutlined from "@mui/icons-material/InsertChartOutlined";
+import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
+import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import NotificationsNoneRounded from "@mui/icons-material/NotificationsNoneRounded";
-import PersonAddRounded from "@mui/icons-material/PersonAddRounded";
+import PersonAddOutlined from "@mui/icons-material/PersonAddOutlined";
 import PersonRounded from "@mui/icons-material/PersonRounded";
-import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
+import ReceiptLongOutlined from "@mui/icons-material/ReceiptLongOutlined";
 import SearchRounded from "@mui/icons-material/SearchRounded";
-import SettingsRounded from "@mui/icons-material/SettingsRounded";
-import ShoppingCartRounded from "@mui/icons-material/ShoppingCartRounded";
-import SpaceDashboardRounded from "@mui/icons-material/SpaceDashboardRounded";
-import WarehouseRounded from "@mui/icons-material/WarehouseRounded";
+import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
+import ShoppingCartOutlined from "@mui/icons-material/ShoppingCartOutlined";
+import SpaceDashboardOutlined from "@mui/icons-material/SpaceDashboardOutlined";
+import WarehouseOutlined from "@mui/icons-material/WarehouseOutlined";
 import Avatar from "@mui/material/Avatar";
 import Badge from "@mui/material/Badge";
 import BottomNavigation from "@mui/material/BottomNavigation";
@@ -166,23 +166,24 @@ function NotFound() {
 /* ---------- Casco do app ---------- */
 
 const ICONS = {
-  inicio: <SpaceDashboardRounded />,
-  fornecedores: <LocalShippingRounded />,
-  financeiro: <AccountBalanceWalletRounded />,
-  calendario: <CalendarMonthRounded />,
-  compras: <ShoppingCartRounded />,
-  produtos: <Inventory2Rounded />,
-  estoque: <WarehouseRounded />,
-  relatorios: <InsertChartRounded />,
-  configuracoes: <SettingsRounded />,
+  inicio: <SpaceDashboardOutlined />,
+  fornecedores: <LocalShippingOutlined />,
+  financeiro: <AccountBalanceWalletOutlined />,
+  calendario: <CalendarMonthOutlined />,
+  compras: <ShoppingCartOutlined />,
+  produtos: <Inventory2Outlined />,
+  estoque: <WarehouseOutlined />,
+  relatorios: <InsertChartOutlined />,
+  configuracoes: <SettingsOutlined />,
 };
 const BOTTOM_PREFERENCE = ["inicio", "financeiro", "estoque", "calendario", "produtos", "compras", "fornecedores"];
-const SIDEBAR = 272;
+const TOP_PREFERENCE = ["inicio", "financeiro", "estoque", "relatorios", "compras", "calendario"];
+const RAIL = 76;
 const isActive = (pathname, href) => pathname === href || pathname.startsWith(`${href}/`);
 
 function NavList({ items, pathname, onNavigate }) {
   return (
-    <List component="nav" aria-label="Menu principal" sx={{ px: 1.5, display: "grid", gap: 0.5 }}>
+    <List component="nav" aria-label="Menu" sx={{ px: 1.5, display: "grid", gap: 0.5 }}>
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
@@ -194,20 +195,103 @@ function NavList({ items, pathname, onNavigate }) {
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             sx={{
-              minHeight: 48,
+              minHeight: 50,
               px: 2,
-              "&.Mui-selected": { bgcolor: "action.selected", color: "primary.main", fontWeight: 650 },
-              "&.Mui-selected .MuiListItemIcon-root": { color: "primary.main" },
+              "&.Mui-selected, &.Mui-selected:hover": { bgcolor: "primary.main", color: "primary.contrastText" },
+              "&.Mui-selected .MuiListItemIcon-root": { color: "primary.contrastText" },
             }}
           >
             <ListItemIcon sx={{ minWidth: 40 }}>{ICONS[item.key]}</ListItemIcon>
-            <ListItemText primary={item.label} slotProps={{ primary: { sx: { fontWeight: "inherit", fontSize: 15 } } }} />
+            <ListItemText primary={item.label} slotProps={{ primary: { sx: { fontWeight: 500, fontSize: 15.5 } } }} />
           </ListItemButton>
         );
       })}
     </List>
   );
 }
+
+/** Nome da empresa como marca, com "gestão." embaixo. */
+function Wordmark({ compact }) {
+  const { me } = useSession();
+  const name = me.company.tradeName;
+  return (
+    <ButtonBase component={Link} to="/inicio" aria-label={`${name}, início`} sx={{ borderRadius: 3, px: 0.5, justifyContent: "flex-start", minWidth: 0, color: "inherit" }}>
+      {me.company.logoUrl && <Avatar src={me.company.logoUrl} variant="rounded" sx={{ width: compact ? 34 : 42, height: compact ? 34 : 42, mr: 1.25, borderRadius: 3 }} />}
+      <Box sx={{ minWidth: 0, display: "inline-flex", flexDirection: "column", alignItems: "flex-end" }}>
+        <Typography noWrap sx={{ fontWeight: 600, fontSize: compact ? 22 : 30, letterSpacing: "-0.045em", lineHeight: 1, maxWidth: compact ? 180 : 280 }}>
+          {name.toLowerCase()}
+        </Typography>
+        <Typography sx={{ fontSize: compact ? 10 : 11.5, lineHeight: 1.1, mt: 0.25, fontWeight: 500 }}>gestão.</Typography>
+      </Box>
+    </ButtonBase>
+  );
+}
+
+function TopPills({ items, pathname }) {
+  return (
+    <Stack direction="row" component="nav" aria-label="Atalhos" spacing={1} sx={{ display: { xs: "none", lg: "flex" } }}>
+      {items.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <Button
+            key={item.key}
+            component={Link}
+            to={item.href}
+            aria-current={active ? "page" : undefined}
+            variant={active ? "contained" : "outlined"}
+            sx={{ minHeight: 48, px: 3, fontSize: 15.5, ...(active ? {} : { bgcolor: "transparent", borderColor: "rgba(17,26,28,.14)" }) }}
+          >
+            {item.short ?? item.label}
+          </Button>
+        );
+      })}
+    </Stack>
+  );
+}
+
+function Rail({ items, pathname }) {
+  return (
+    <Stack
+      component="nav"
+      aria-label="Menu principal"
+      className="no-print"
+      spacing={1.25}
+      sx={{ display: { xs: "none", md: "flex" }, position: "sticky", top: 112, alignSelf: "flex-start", width: RAIL, flexShrink: 0, alignItems: "center", pt: 0.5 }}
+    >
+      {items.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <Tooltip key={item.key} title={item.label} placement="right">
+            <IconButton
+              component={Link}
+              to={item.href}
+              aria-label={item.label}
+              aria-current={active ? "page" : undefined}
+              sx={{
+                width: 54,
+                height: 54,
+                bgcolor: active ? "primary.main" : "background.paper",
+                color: active ? "primary.contrastText" : "text.primary",
+                "&:hover": { bgcolor: active ? "primary.light" : "action.hover" },
+                "& svg": { fontSize: 24 },
+              }}
+            >
+              {ICONS[item.key]}
+            </IconButton>
+          </Tooltip>
+        );
+      })}
+    </Stack>
+  );
+}
+
+const roundIcon = {
+  width: 50,
+  height: 50,
+  bgcolor: "background.paper",
+  color: "text.primary",
+  "&:hover": { bgcolor: "action.hover" },
+};
 
 function AppShell({ children }) {
   const { me, refresh } = useSession();
@@ -223,7 +307,19 @@ function AppShell({ children }) {
     if (["light", "dark", "system"].includes(savedTheme)) setMode(savedTheme);
   }, [savedTheme, setMode]);
 
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const items = NAV_ITEMS.filter((i) => !i.module || can(role, i.module) || (i.key === "relatorios" && can(role, "estoque")));
+  const topItems = TOP_PREFERENCE.filter((k) => items.some((i) => i.key === k)).slice(0, 4).map((k) => items.find((i) => i.key === k));
   const bottomKeys = BOTTOM_PREFERENCE.filter((k) => items.some((i) => i.key === k)).slice(0, 4);
   const bottomItems = bottomKeys.map((k) => items.find((i) => i.key === k));
   const bottomValue = bottomItems.find((i) => isActive(pathname, i.href))?.key ?? "mais";
@@ -232,107 +328,92 @@ function AppShell({ children }) {
   return (
     <Box sx={{ minHeight: "100dvh", bgcolor: "background.default" }}>
       <Box
-        component="aside"
+        component="header"
         className="no-print"
-        sx={{
-          display: { xs: "none", md: "flex" },
-          flexDirection: "column",
-          position: "fixed",
-          inset: "0 auto 0 0",
-          width: SIDEBAR,
-          bgcolor: "background.paper",
-          borderRight: 1,
-          borderColor: "divider",
-        }}
+        sx={{ position: "sticky", top: 0, zIndex: (t) => t.zIndex.appBar, bgcolor: "background.default", pt: "env(safe-area-inset-top)" }}
       >
-        <Box sx={{ p: 1.5, pt: 2 }}>
-          <CompanySwitcher />
-        </Box>
-        <Box sx={{ flex: 1, overflowY: "auto", pb: 2 }}>
-          <NavList items={items} pathname={pathname} />
-        </Box>
-      </Box>
-
-      <Box className="app-content" sx={{ ml: { md: `${SIDEBAR}px` }, minWidth: 0 }}>
-        <Box
-          component="header"
-          className="no-print"
-          sx={{ position: "sticky", top: 0, zIndex: (t) => t.zIndex.appBar, bgcolor: "background.default", borderBottom: 1, borderColor: "divider", pt: "env(safe-area-inset-top)" }}
-        >
-          <Stack direction="row" spacing={1} sx={{ alignItems: "center", height: 64, px: { xs: 1, sm: 2, md: 3 } }}>
-            <Box sx={{ display: { xs: "flex", md: "none" }, minWidth: 0, flex: 1 }}>
-              <CompanySwitcher compact />
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", height: { xs: 68, md: 96 }, px: { xs: 2, sm: 3, md: 4 } }}>
+          <Box sx={{ flex: 1, minWidth: 0, display: "flex" }}>
+            <Box sx={{ display: { xs: "flex", md: "none" }, minWidth: 0 }}>
+              <Wordmark compact />
             </Box>
-            <Box sx={{ display: { xs: "none", md: "flex" }, flex: 1 }}>
-              <SearchBar onOpen={() => setSearchOpen(true)} />
+            <Box sx={{ display: { xs: "none", md: "flex" }, minWidth: 0 }}>
+              <Wordmark />
             </Box>
-            <Box sx={{ display: { xs: "none", sm: "flex", md: "none" } }}>
-              <IconButton aria-label="Buscar" onClick={() => setSearchOpen(true)}>
+          </Box>
+          <TopPills items={topItems} pathname={pathname} />
+          <Stack direction="row" spacing={1} sx={{ flex: 1, justifyContent: "flex-end", alignItems: "center" }}>
+            <Tooltip title="Buscar (Ctrl K)">
+              <IconButton aria-label="Buscar" onClick={() => setSearchOpen(true)} sx={{ ...roundIcon, width: { xs: 42, md: 50 }, height: { xs: 42, md: 50 } }}>
                 <SearchRounded />
               </IconButton>
-            </Box>
+            </Tooltip>
             <QuickCreate role={role} />
             <NotificationsButton />
+            {can(role, "empresa") && (
+              <Tooltip title="Configurações">
+                <IconButton component={Link} to="/configuracoes" aria-label="Configurações" sx={{ ...roundIcon, display: { xs: "none", md: "inline-flex" } }}>
+                  <SettingsOutlined />
+                </IconButton>
+              </Tooltip>
+            )}
             <UserMenu />
           </Stack>
-        </Box>
-        <Box component="main" sx={{ px: { xs: 2, sm: 3, md: 4 }, pt: { xs: 2.5, md: 4 }, pb: { xs: "calc(96px + env(safe-area-inset-bottom))", md: 6 } }}>
+        </Stack>
+      </Box>
+
+      <Box sx={{ display: "flex", gap: { md: 2, lg: 3 }, px: { xs: 2, sm: 3, md: 4 }, pb: { xs: "calc(110px + env(safe-area-inset-bottom))", md: 6 } }}>
+        <Rail items={items} pathname={pathname} />
+        <Box component="main" className="app-content" sx={{ flex: 1, minWidth: 0, pt: { xs: 1, md: 1.5 } }}>
           {children}
         </Box>
       </Box>
 
-      <Paper
-        elevation={0}
+      <Box
         className="no-print"
-        sx={{ display: { xs: "block", md: "none" }, position: "fixed", left: 0, right: 0, bottom: 0, zIndex: (t) => t.zIndex.appBar, borderTop: 1, borderColor: "divider", pb: "env(safe-area-inset-bottom)" }}
+        sx={{ display: { xs: "block", md: "none" }, position: "fixed", left: 12, right: 12, bottom: "calc(12px + env(safe-area-inset-bottom))", zIndex: (t) => t.zIndex.appBar }}
       >
-        <BottomNavigation showLabels value={bottomValue} sx={{ height: 72, bgcolor: "background.paper" }}>
-          {bottomItems.map((item) => (
-            <BottomNavigationAction
-              key={item.key}
-              value={item.key}
-              label={item.short ?? item.label}
-              icon={ICONS[item.key]}
-              component={Link}
-              to={item.href}
-              sx={{ minWidth: 0, "& .MuiBottomNavigationAction-label": { fontSize: 12, mt: 0.5 } }}
-            />
-          ))}
-          <BottomNavigationAction
-            value="mais"
-            label="Mais"
-            icon={<MenuRounded />}
-            onClick={() => setMoreOpen(true)}
-            sx={{ minWidth: 0, "& .MuiBottomNavigationAction-label": { fontSize: 12, mt: 0.5 } }}
-          />
-        </BottomNavigation>
-      </Paper>
+        <Paper sx={{ borderRadius: 999, border: 1, borderColor: "divider", boxShadow: "0 10px 30px rgba(15,30,40,.12)", overflow: "hidden", p: 0.75 }}>
+          <BottomNavigation showLabels value={bottomValue} sx={{ height: 62, bgcolor: "transparent", gap: 0.5 }}>
+            {[...bottomItems, { key: "mais", label: "Mais" }].map((item) => {
+              const active = bottomValue === item.key;
+              const common = {
+                value: item.key,
+                label: item.short ?? item.label,
+                icon: item.key === "mais" ? <MenuRounded /> : ICONS[item.key],
+                sx: {
+                  minWidth: 0,
+                  borderRadius: 999,
+                  color: active ? "primary.contrastText" : "text.secondary",
+                  bgcolor: active ? "primary.main" : "transparent",
+                  "&.Mui-selected": { color: "primary.contrastText" },
+                  "& .MuiBottomNavigationAction-label": { fontSize: 11.5, mt: 0.25, fontWeight: 500 },
+                  "& .MuiBottomNavigationAction-label.Mui-selected": { fontSize: 11.5 },
+                },
+              };
+              return item.key === "mais" ? (
+                <BottomNavigationAction key={item.key} {...common} onClick={() => setMoreOpen(true)} />
+              ) : (
+                <BottomNavigationAction key={item.key} {...common} component={Link} to={item.href} />
+              );
+            })}
+          </BottomNavigation>
+        </Paper>
+      </Box>
 
       <Drawer
         anchor="bottom"
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
-        slotProps={{ paper: { sx: { borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: "85dvh", pb: "env(safe-area-inset-bottom)" } } }}
+        slotProps={{ paper: { sx: { borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: "85dvh", pb: "env(safe-area-inset-bottom)" } } }}
       >
         <Box sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: "divider", mx: "auto", mt: 1.5, mb: 1 }} />
-        <Typography variant="subtitle1" sx={{ px: 3, py: 1 }}>
+        <Typography variant="h3" sx={{ px: 3, py: 1 }}>
           Menu
         </Typography>
         <NavList items={moreItems} pathname={pathname} onNavigate={() => setMoreOpen(false)} />
         <Divider sx={{ my: 1 }} />
         <List sx={{ px: 1.5 }}>
-          <ListItemButton
-            onClick={() => {
-              setMoreOpen(false);
-              setSearchOpen(true);
-            }}
-            sx={{ minHeight: 48 }}
-          >
-            <ListItemIcon sx={{ minWidth: 40 }}>
-              <SearchRounded />
-            </ListItemIcon>
-            <ListItemText primary="Buscar" />
-          </ListItemButton>
           <ListItemButton component={Link} to="/perfil" onClick={() => setMoreOpen(false)} sx={{ minHeight: 48 }}>
             <ListItemIcon sx={{ minWidth: 40 }}>
               <PersonRounded />
@@ -356,61 +437,29 @@ function AppShell({ children }) {
   );
 }
 
-/** Empresa (sistema de uma empresa só): nome e logo; leva às configurações. */
-function CompanySwitcher({ compact }) {
-  const { me } = useSession();
-  const active = me.company;
-  const canSettings = can(me.role, "empresa");
-  return (
-    <ButtonBase
-      component={canSettings ? Link : "div"}
-      to={canSettings ? "/configuracoes" : undefined}
-      aria-label={active.tradeName}
-      sx={{ borderRadius: 3, px: 1, py: 0.75, gap: 1.25, justifyContent: "flex-start", textAlign: "left", minWidth: 0, maxWidth: "100%", width: compact ? "auto" : "100%", color: "inherit" }}
-    >
-      <Avatar src={active.logoUrl ?? undefined} variant="rounded" sx={{ width: compact ? 32 : 40, height: compact ? 32 : 40, bgcolor: "primary.main", fontSize: 15 }}>
-        {initials(active.tradeName)}
-      </Avatar>
-      <Box sx={{ minWidth: 0, flex: 1 }}>
-        <Typography noWrap sx={{ fontWeight: 650, fontSize: compact ? 15 : 16, lineHeight: 1.25 }}>
-          {active.tradeName}
-        </Typography>
-        {!compact && (
-          <Typography noWrap variant="caption" color="text.secondary" component="div">
-            {ROLE_LABELS[active.role]}
-          </Typography>
-        )}
-      </Box>
-    </ButtonBase>
-  );
-}
-
 function QuickCreate({ role }) {
   const [anchor, setAnchor] = useState(null);
   const actions = [
-    ...(can(role, "estoque", "write") ? [{ label: "Escanear código", icon: <DocumentScannerRounded />, to: "/estoque/leitor" }] : []),
-    ...(can(role, "financeiro", "write") ? [{ label: "Despesa", icon: <ReceiptLongRounded />, to: "/financeiro/novo?tipo=despesa" }] : []),
-    ...(can(role, "financeiro", "write") ? [{ label: "Receita", icon: <AccountBalanceWalletRounded />, to: "/financeiro/novo?tipo=receita" }] : []),
-    ...(can(role, "compras", "write") ? [{ label: "Compra", icon: <ShoppingCartRounded />, to: "/compras/nova" }] : []),
-    ...(can(role, "produtos", "write") ? [{ label: "Produto", icon: <Inventory2Rounded />, to: "/produtos/novo" }] : []),
-    ...(can(role, "fornecedores", "write") ? [{ label: "Fornecedor", icon: <LocalShippingRounded />, to: "/fornecedores/novo" }] : []),
-    ...(can(role, "calendario", "write") ? [{ label: "Lembrete", icon: <CalendarMonthRounded />, to: "/calendario" }] : []),
-    ...(can(role, "usuarios", "write") ? [{ label: "Convidar usuário", icon: <PersonAddRounded />, to: "/configuracoes/usuarios?convidar=1" }] : []),
+    ...(can(role, "estoque", "write") ? [{ label: "Escanear código", icon: <DocumentScannerOutlined />, to: "/estoque/leitor" }] : []),
+    ...(can(role, "financeiro", "write") ? [{ label: "Despesa", icon: <ReceiptLongOutlined />, to: "/financeiro/novo?tipo=despesa" }] : []),
+    ...(can(role, "financeiro", "write") ? [{ label: "Receita", icon: <AccountBalanceWalletOutlined />, to: "/financeiro/novo?tipo=receita" }] : []),
+    ...(can(role, "compras", "write") ? [{ label: "Compra", icon: <ShoppingCartOutlined />, to: "/compras/nova" }] : []),
+    ...(can(role, "produtos", "write") ? [{ label: "Produto", icon: <Inventory2Outlined />, to: "/produtos/novo" }] : []),
+    ...(can(role, "fornecedores", "write") ? [{ label: "Fornecedor", icon: <LocalShippingOutlined />, to: "/fornecedores/novo" }] : []),
+    ...(can(role, "calendario", "write") ? [{ label: "Lembrete", icon: <CalendarMonthOutlined />, to: "/calendario" }] : []),
+    ...(can(role, "usuarios", "write") ? [{ label: "Convidar usuário", icon: <PersonAddOutlined />, to: "/configuracoes/usuarios?convidar=1" }] : []),
   ];
   return (
     <>
-      <Box sx={{ display: { xs: "none", md: "block" } }}>
-        <Button variant="contained" startIcon={<AddRounded />} onClick={(e) => setAnchor(e.currentTarget)}>
-          Novo
-        </Button>
-      </Box>
-      <IconButton
-        aria-label="Criar"
-        onClick={(e) => setAnchor(e.currentTarget)}
-        sx={{ display: { md: "none" }, bgcolor: "primary.main", color: "primary.contrastText", "&:hover": { bgcolor: "primary.dark" } }}
-      >
-        <AddRounded />
-      </IconButton>
+      <Tooltip title="Criar">
+        <IconButton
+          aria-label="Criar"
+          onClick={(e) => setAnchor(e.currentTarget)}
+          sx={{ width: { xs: 42, md: 50 }, height: { xs: 42, md: 50 }, bgcolor: "primary.main", color: "primary.contrastText", "&:hover": { bgcolor: "primary.light" } }}
+        >
+          <AddRounded />
+        </IconButton>
+      </Tooltip>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)} slotProps={{ paper: { sx: { minWidth: 260 } } }}>
         {actions.map((a) => (
           <MenuItem key={a.label} component={Link} to={a.to} onClick={() => setAnchor(null)}>
@@ -434,8 +483,12 @@ function NotificationsButton() {
   return (
     <>
       <Tooltip title="Notificações">
-        <IconButton aria-label={`Notificações${unread ? `, ${unread} não lidas` : ""}`} onClick={(e) => setAnchor(e.currentTarget)}>
-          <Badge badgeContent={unread} color="error" max={9}>
+        <IconButton
+          aria-label={`Notificações${unread ? `, ${unread} não lidas` : ""}`}
+          onClick={(e) => setAnchor(e.currentTarget)}
+          sx={{ ...roundIcon, width: { xs: 42, md: 50 }, height: { xs: 42, md: 50 } }}
+        >
+          <Badge variant="dot" invisible={!unread} color="error" overlap="circular" sx={{ "& .MuiBadge-dot": { width: 9, height: 9, borderRadius: "50%", border: "2px solid var(--mui-palette-background-paper)" } }}>
             <NotificationsNoneRounded />
           </Badge>
         </IconButton>
@@ -500,11 +553,19 @@ function UserMenu() {
   const user = me.user;
   return (
     <>
-      <IconButton aria-label="Menu do perfil" onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.5 }}>
-        <Avatar src={user.image ?? undefined} sx={{ width: 36, height: 36, fontSize: 15, bgcolor: "secondary.main" }}>
+      <ButtonBase aria-label="Menu do perfil" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: 999, gap: 1.25, pl: 0.5, pr: { xs: 0.5, xl: 1 }, py: 0.5, textAlign: "left" }}>
+        <Avatar src={user.image ?? undefined} sx={{ width: { xs: 42, md: 50 }, height: { xs: 42, md: 50 }, fontSize: 17, bgcolor: "secondary.main" }}>
           {initials(user.name)}
         </Avatar>
-      </IconButton>
+        <Box sx={{ display: { xs: "none", xl: "block" }, minWidth: 0 }}>
+          <Typography noWrap sx={{ fontSize: 17, fontWeight: 500, lineHeight: 1.2, maxWidth: 170 }}>
+            {user.name}
+          </Typography>
+          <Typography noWrap color="text.secondary" sx={{ fontSize: 14 }}>
+            {ROLE_LABELS[me.role]}
+          </Typography>
+        </Box>
+      </ButtonBase>
       <Menu
         anchorEl={anchor}
         open={Boolean(anchor)}
@@ -548,31 +609,6 @@ function UserMenu() {
         </MenuItem>
       </Menu>
     </>
-  );
-}
-
-function SearchBar({ onOpen }) {
-  useEffect(() => {
-    const onKey = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        onOpen();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onOpen]);
-  return (
-    <ButtonBase
-      onClick={onOpen}
-      sx={{ flex: 1, maxWidth: 520, justifyContent: "flex-start", gap: 1, px: 2, height: 44, borderRadius: 6, bgcolor: "action.hover", color: "text.secondary" }}
-    >
-      <SearchRounded fontSize="small" />
-      <Typography sx={{ flex: 1, textAlign: "left" }}>Buscar…</Typography>
-      <Typography variant="caption" sx={{ border: 1, borderColor: "divider", borderRadius: 1, px: 0.75 }}>
-        Ctrl K
-      </Typography>
-    </ButtonBase>
   );
 }
 

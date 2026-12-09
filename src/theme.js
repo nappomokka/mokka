@@ -2,81 +2,98 @@ import { createTheme } from "@mui/material/styles";
 import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 
 /**
- * Design system inspirado no Material Design 3:
- * cores tonais, superfícies em camadas, cantos arredondados e
- * tipografia Inter com números tabulares para valores.
+ * Visual do painel: fundo cinza-azulado claro, cartões brancos bem arredondados,
+ * botões e filtros em pílula, ativo em verde-petróleo quase preto e ícones em círculos.
  */
+const DARK_INK = "#0f2a2c";
+
 export const theme = createTheme({
   cssVariables: { colorSchemeSelector: "class" },
   colorSchemes: {
     light: {
       palette: {
-        primary: { main: "#1b6b5a", light: "#4f9a86", dark: "#0f4c3f", contrastText: "#ffffff" },
-        secondary: { main: "#4b635c", contrastText: "#ffffff" },
-        error: { main: "#ba1a1a" },
-        warning: { main: "#9a6200" },
-        success: { main: "#2e7d32" },
-        info: { main: "#2f6690" },
-        background: { default: "#f5f8f6", paper: "#ffffff" },
-        text: { primary: "#17201d", secondary: "#56635e" },
-        divider: "rgba(23, 32, 29, 0.10)",
+        primary: { main: DARK_INK, light: "#2c4a4c", dark: "#081c1d", contrastText: "#ffffff" },
+        secondary: { main: "#5b6b77", contrastText: "#ffffff" },
+        error: { main: "#e5484d" },
+        warning: { main: "#f2911b", contrastText: "#ffffff" },
+        success: { main: "#1fa463" },
+        info: { main: "#1e8ef0" },
+        background: { default: "#eef1f6", paper: "#ffffff" },
+        text: { primary: "#111a1c", secondary: "#5f6b73" },
+        divider: "rgba(17, 26, 28, 0.08)",
+        action: { hover: "rgba(17, 26, 28, 0.04)", selected: "rgba(17, 26, 28, 0.06)" },
       },
     },
     dark: {
       palette: {
-        primary: { main: "#84d6c0", light: "#a6e6d4", dark: "#4f9a86", contrastText: "#003829" },
-        secondary: { main: "#b2ccc3", contrastText: "#1d352f" },
-        error: { main: "#ffb4ab" },
-        warning: { main: "#ffb95c" },
-        success: { main: "#8bd68f" },
-        info: { main: "#9ccaff" },
-        background: { default: "#0e1412", paper: "#161d1b" },
-        text: { primary: "#dee4e1", secondary: "#a3b0ab" },
-        divider: "rgba(222, 228, 225, 0.12)",
+        primary: { main: "#e8f1f1", light: "#ffffff", dark: "#c3d2d2", contrastText: DARK_INK },
+        secondary: { main: "#9fb0bb", contrastText: "#0d1417" },
+        error: { main: "#ff7b80" },
+        warning: { main: "#ffb45c", contrastText: "#1a1205" },
+        success: { main: "#4cd38f" },
+        info: { main: "#62b2ff" },
+        background: { default: "#0c1215", paper: "#151d21" },
+        text: { primary: "#e8eef0", secondary: "#9aa8af" },
+        divider: "rgba(232, 238, 240, 0.10)",
       },
     },
   },
   shape: { borderRadius: 12 },
   typography: {
-    fontFamily: '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    h1: { fontSize: "1.75rem", fontWeight: 650, letterSpacing: "-0.02em" },
-    h2: { fontSize: "1.375rem", fontWeight: 650, letterSpacing: "-0.01em" },
-    h3: { fontSize: "1.125rem", fontWeight: 600 },
-    h4: { fontSize: "1rem", fontWeight: 600 },
+    fontFamily: '"Figtree Variable", Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    h1: { fontSize: "clamp(2rem, 1.4rem + 2.4vw, 3.25rem)", fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1.08 },
+    h2: { fontSize: "1.5rem", fontWeight: 500, letterSpacing: "-0.015em" },
+    h3: { fontSize: "1.3rem", fontWeight: 500, letterSpacing: "-0.01em" },
+    h4: { fontSize: "1.05rem", fontWeight: 600 },
     subtitle1: { fontWeight: 600 },
-    button: { textTransform: "none", fontWeight: 600, letterSpacing: 0 },
+    subtitle2: { fontWeight: 600 },
+    body1: { fontSize: "0.975rem" },
+    button: { textTransform: "none", fontWeight: 500, letterSpacing: 0, fontSize: "0.95rem" },
   },
   components: {
     MuiCssBaseline: {
       styleOverrides: {
-        body: { fontFeatureSettings: '"tnum" 1, "cv11" 1' },
+        body: { fontFeatureSettings: '"tnum" 1', WebkitFontSmoothing: "antialiased" },
       },
     },
     MuiButton: {
       defaultProps: { disableElevation: true },
-      styleOverrides: { root: { borderRadius: 20, paddingInline: 20, minHeight: 40 } },
+      styleOverrides: {
+        root: { borderRadius: 999, paddingInline: 20, minHeight: 42 },
+        sizeSmall: { minHeight: 34, paddingInline: 14 },
+        outlined: { borderColor: "var(--mui-palette-divider)", color: "var(--mui-palette-text-primary)", backgroundColor: "var(--mui-palette-background-paper)" },
+        text: { paddingInline: 14 },
+      },
     },
-    MuiIconButton: { styleOverrides: { root: { borderRadius: 12 } } },
-    MuiFab: { styleOverrides: { root: { borderRadius: 16, boxShadow: "none" } } },
+    MuiIconButton: { styleOverrides: { root: { borderRadius: 999 } } },
+    MuiFab: { styleOverrides: { root: { borderRadius: 999, boxShadow: "none" } } },
     MuiPaper: {
       defaultProps: { elevation: 0 },
       styleOverrides: { root: { backgroundImage: "none" } },
     },
     MuiCard: {
       defaultProps: { variant: "outlined" },
-      styleOverrides: { root: { borderRadius: 16 } },
+      styleOverrides: { root: { borderRadius: 28, borderColor: "rgba(17, 26, 28, 0.06)" } },
     },
-    MuiDialog: { styleOverrides: { paper: { borderRadius: 24 } } },
-    MuiChip: { styleOverrides: { root: { borderRadius: 8, fontWeight: 500 } } },
+    MuiDialog: { styleOverrides: { paper: { borderRadius: 28 } } },
+    MuiDialogTitle: { styleOverrides: { root: { fontSize: "1.35rem", fontWeight: 500, paddingTop: 22 } } },
+    MuiMenu: { styleOverrides: { paper: { borderRadius: 20, marginTop: 6, boxShadow: "0 12px 40px rgba(15, 30, 40, 0.12)" } } },
+    MuiPopover: { styleOverrides: { paper: { borderRadius: 24, boxShadow: "0 12px 40px rgba(15, 30, 40, 0.12)" } } },
+    MuiChip: { styleOverrides: { root: { borderRadius: 999, fontWeight: 500 } } },
     MuiTextField: { defaultProps: { fullWidth: true } },
     MuiFormControl: { defaultProps: { fullWidth: true } },
-    MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 12 } } },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: { borderRadius: 16, backgroundColor: "var(--mui-palette-background-paper)" },
+        notchedOutline: { borderColor: "rgba(17, 26, 28, 0.12)" },
+      },
+    },
     // Seta própria nos selects, com respiro da borda (nunca a nativa colada no canto).
     MuiSelect: {
       defaultProps: { IconComponent: ExpandMoreRounded },
       styleOverrides: {
         select: { paddingRight: "48px !important" },
-        icon: { right: 14, fontSize: 22, color: "var(--mui-palette-text-secondary)", transition: "transform .15s" },
+        icon: { right: 16, fontSize: 22, color: "var(--mui-palette-text-secondary)", transition: "transform .15s" },
         iconOpen: { transform: "rotate(180deg)" },
       },
     },
@@ -84,12 +101,74 @@ export const theme = createTheme({
       defaultProps: { IconComponent: ExpandMoreRounded },
       styleOverrides: {
         select: { paddingRight: "48px !important", appearance: "none" },
-        icon: { right: 14, fontSize: 22, color: "var(--mui-palette-text-secondary)" },
+        icon: { right: 16, fontSize: 22, color: "var(--mui-palette-text-secondary)" },
       },
     },
-    MuiTab: { styleOverrides: { root: { textTransform: "none", fontWeight: 600, minHeight: 48 } } },
-    MuiListItemButton: { styleOverrides: { root: { borderRadius: 24 } } },
-    MuiTooltip: { defaultProps: { arrow: true } },
-    MuiAlert: { styleOverrides: { root: { borderRadius: 12 } } },
+    // Abas em pílulas: a ativa fica escura, as outras com contorno.
+    MuiTabs: {
+      styleOverrides: {
+        root: { minHeight: 0, borderBottom: "0 !important" },
+        indicator: { display: "none" },
+        flexContainer: { gap: 8 },
+        scrollButtons: { borderRadius: 999 },
+      },
+    },
+    MuiTab: {
+      styleOverrides: {
+        root: {
+          textTransform: "none",
+          fontWeight: 500,
+          fontSize: "0.95rem",
+          minHeight: 42,
+          paddingInline: 18,
+          borderRadius: 999,
+          border: "1px solid var(--mui-palette-divider)",
+          backgroundColor: "var(--mui-palette-background-paper)",
+          color: "var(--mui-palette-text-primary)",
+          "&.Mui-selected": {
+            backgroundColor: "var(--mui-palette-primary-main)",
+            borderColor: "var(--mui-palette-primary-main)",
+            color: "var(--mui-palette-primary-contrastText)",
+          },
+        },
+      },
+    },
+    MuiToggleButtonGroup: {
+      styleOverrides: {
+        root: { gap: 6, borderRadius: 999 },
+        grouped: { border: "1px solid var(--mui-palette-divider) !important", borderRadius: "999px !important", margin: "0 !important" },
+      },
+    },
+    MuiToggleButton: {
+      styleOverrides: {
+        root: {
+          textTransform: "none",
+          fontWeight: 500,
+          paddingInline: 16,
+          backgroundColor: "var(--mui-palette-background-paper)",
+          color: "var(--mui-palette-text-primary)",
+          "&.Mui-selected, &.Mui-selected:hover": {
+            backgroundColor: "var(--mui-palette-primary-main)",
+            color: "var(--mui-palette-primary-contrastText)",
+          },
+        },
+      },
+    },
+    MuiListItemButton: { styleOverrides: { root: { borderRadius: 999 } } },
+    MuiTooltip: { defaultProps: { arrow: true }, styleOverrides: { tooltip: { borderRadius: 10, fontSize: 13, backgroundColor: DARK_INK } } },
+    MuiAlert: { styleOverrides: { root: { borderRadius: 20 } } },
+    MuiLinearProgress: { styleOverrides: { root: { borderRadius: 999 }, bar: { borderRadius: 999 } } },
+    MuiTableCell: { styleOverrides: { root: { borderColor: "var(--mui-palette-divider)" }, head: { fontSize: "0.85rem" } } },
+    MuiSnackbarContent: { styleOverrides: { root: { borderRadius: 999 } } },
   },
 });
+
+export const INK = DARK_INK;
+
+/** Fundos suaves dos cartões de tarefa (pêssego, azul, rosa, menta), em claro e escuro. */
+export const PASTELS = [
+  { light: "#fff3ea", dark: "rgba(255, 150, 80, 0.10)" },
+  { light: "#ebf5fe", dark: "rgba(80, 160, 255, 0.10)" },
+  { light: "#fdeefa", dark: "rgba(240, 110, 210, 0.10)" },
+  { light: "#ebfaf1", dark: "rgba(60, 210, 140, 0.10)" },
+];

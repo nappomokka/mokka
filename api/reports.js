@@ -416,6 +416,81 @@ export const { GET } = route({
           upcoming: upcoming.rows.map((u) => ({ ...u, late: u.due_date < ctx.today })),
         };
       }
+      // Contas do período por situação (pelo vencimento).
+      if (can(ctx.role, "financeiro")) {
+        const r = await query(
+          `select e.amount, e.due_date, e.scheduled, e.kind, coalesce(pay.paid,0) as paid from financial_entries e ${PAID_JOIN}
+            where e.company_id = $1 and e.canceled_at is null and e.kind = 'despesa' and e.due_date between $2 and $3`,
+          [ctx.companyId, from, to],
+        );
+        const by = {};
+        for (const e of r.rows) {
+          const st = entryStatus({ amount: e.amount, paid: e.paid, dueDate: e.due_date, scheduled: e.scheduled }, ctx.today);
+          by[st] ??= { count: 0, amount: 0 };
+          by[st].count += 1;
+          by[st].amount = round2(by[st].amount + (st === "pago" ? e.amount : e.amount - e.paid));
+        }
+        out.byStatus = by;
+      }
+
+      // Agenda de hoje e amanhã: contas, entregas, lembretes e validades.
+      const tomorrow = addDays(ctx.today, 1);
+      const agenda = [];
+      if (can(ctx.role, "financeiro")) {
+        const r = await query(
+          `select e.id, e.kind, e.description, e.due_date, e.amount - coalesce(pay.paid,0) as remaining, s.trade_name as supplier
+             from financial_entries e ${PAID_JOIN} left join suppliers s on s.id = e.supplier_id
+            where e.company_id = $1 and e.canceled_at is null and e.amount - coalesce(pay.paid,0) > 0 and e.due_date <= $2
+            order by e.due_date, e.amount desc limit 40`,
+          [ctx.companyId, tomorrow],
+        );
+        for (const e of r.rows)
+          agenda.push({
+            id: `e:${e.id}`,
+            day: e.due_date === tomorrow ? "amanha" : "hoje",
+            type: e.kind === "despesa" ? "pagar" : "receber",
+            title: e.description,
+            subtitle: `${e.kind === "despesa" ? "Pagar" : "Receber"} ${round2(e.remaining).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}${e.supplier ? ` · ${e.supplier}` : ""}`,
+            late: e.due_date < ctx.today,
+            link: `/financeiro/${e.id}`,
+          });
+      }
+      if (can(ctx.role, "compras")) {
+        const r = await query(
+          `select o.id, o.number, o.expected_date, s.trade_name from purchase_orders o join suppliers s on s.id = o.supplier_id
+            where o.company_id = $1 and o.status in ('pedido','parcial') and o.expected_date <= $2`,
+          [ctx.companyId, tomorrow],
+        );
+        for (const o of r.rows)
+          agenda.push({
+            id: `o:${o.id}`,
+            day: o.expected_date === tomorrow ? "amanha" : "hoje",
+            type: "entrega",
+            title: `Entrega · ${o.trade_name}`,
+            subtitle: `Pedido #${o.number}${o.expected_date < ctx.today ? " · atrasada" : ""}`,
+            late: o.expected_date < ctx.today,
+            link: `/compras/${o.id}`,
+          });
+      }
+      if (can(ctx.role, "calendario")) {
+        const r = await query("select id, title, date, time, notes from reminders where company_id = $1 and done_at is null and date <= $2 and date >= $3", [
+          ctx.companyId,
+          tomorrow,
+          addDays(ctx.today, -7),
+        ]);
+        for (const x of r.rows)
+          agenda.push({
+            id: `r:${x.id}`,
+            day: x.date === tomorrow ? "amanha" : "hoje",
+            type: "lembrete",
+            title: x.title,
+            subtitle: [x.time, x.notes].filter(Boolean).join(" · ") || "Lembrete",
+            late: x.date < ctx.today,
+            link: `/calendario?data=${x.date}`,
+          });
+      }
+      out.agenda = agenda;
+
       if (can(ctx.role, "estoque")) {
         const value = await stockValueAt(ctx, ctx.today);
         const low = await query(
