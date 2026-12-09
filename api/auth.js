@@ -16,7 +16,7 @@ import {
   validatePassword,
   verifyPassword,
 } from "./_lib/auth.js";
-import { one, query, tx } from "./_lib/db.js";
+import { databaseUrl, one, query, tx } from "./_lib/db.js";
 import { isEmailConfigured, requireEmailVerification, sendActionEmail } from "./_lib/email.js";
 import { fileUrl, HttpError, json, notFoundAction, originOf, readJson, requireUuid, route } from "./_lib/http.js";
 import { emailSchema, todayISO } from "../src/shared.js";
@@ -99,6 +99,19 @@ async function me(request) {
 export const { GET, POST } = route({
   async GET(request, { action }) {
     if (action === "me") return me(request);
+    // Diagnóstico da instalação (sem expor segredos): banco, e-mail e IA.
+    if (action === "status") {
+      const email = isEmailConfigured();
+      const ai = Boolean(process.env.ANTHROPIC_API_KEY);
+      if (!databaseUrl()) return json({ database: "missing", email, ai }, 503);
+      try {
+        const r = await one("select version from app_schema limit 1");
+        return json({ database: "ok", schema: r?.version ?? 0, email, ai });
+      } catch (error) {
+        console.error("[status]", error);
+        return json({ database: "error", detail: String(error.message || error).slice(0, 300), email, ai }, 503);
+      }
+    }
     if (action === "sessions") {
       const user = await requireUser(request);
       const current = sessionTokenHash(request);
@@ -155,10 +168,11 @@ export const { GET, POST } = route({
     if (action === "login") {
       const email = String(body.email ?? "").trim().toLowerCase();
       await rateLimit(`login:${email}`, 10, 15);
-      const user = await one("select id, name, email, password_hash, email_verified from users where lower(email) = $1", [email]);
+      const user = await one("select id, name, email, password_hash, email_verified, blocked_at from users where lower(email) = $1", [email]);
       if (!user || !(await verifyPassword(String(body.password ?? ""), user.password_hash))) {
         throw new HttpError(401, "E-mail ou senha incorretos.");
       }
+      if (user.blocked_at) throw new HttpError(403, "Esta conta está bloqueada. Fale com o administrador.", { code: "BLOCKED" });
       if (!user.email_verified && requireEmailVerification()) {
         await sendVerification(request, user, safeNext(body.next, "/inicio"));
         throw new HttpError(403, "Confirme seu e-mail antes de entrar. Enviamos um novo link.", { code: "EMAIL_NOT_VERIFIED" });

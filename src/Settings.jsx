@@ -522,7 +522,7 @@ function InviteDialog({ onClose, preset, onCreated }) {
 
 function MemberActions({ member, onChanged }) {
   const [anchor, setAnchor] = useState(null);
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState(null);
   const toast = useToast();
   async function run(action, body) {
     try {
@@ -533,46 +533,54 @@ function MemberActions({ member, onChanged }) {
       toast({ message: err.message, severity: "error" });
     }
   }
+  const pick = (fn) => () => {
+    setAnchor(null);
+    fn();
+  };
+  const CONFIRM = {
+    block: { title: `Bloquear ${member.name}?`, text: "A pessoa sai na hora de todos os aparelhos e não consegue mais entrar até ser desbloqueada.", label: "Bloquear", color: "warning" },
+    remove: { title: `Remover ${member.name} da empresa?`, text: "Perde o acesso a esta empresa. O histórico de ações continua registrado.", label: "Remover", color: "error" },
+    "delete-account": { title: `Excluir a conta de ${member.name}?`, text: "A conta é apagada e a pessoa não consegue mais entrar. Os registros que ela fez continuam, sem o nome dela. Não dá para desfazer.", label: "Excluir conta", color: "error" },
+  };
+  const c = confirm ? CONFIRM[confirm] : null;
   return (
     <>
       <IconButton aria-label={`Ações para ${member.name}`} onClick={(e) => setAnchor(e.currentTarget)}>
         <MoreVertRounded />
       </IconButton>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
-        <MenuItem
-          onClick={() => {
-            setAnchor(null);
-            run("update", { status: member.status === "active" ? "disabled" : "active" });
-          }}
-        >
-          {member.status === "active" ? "Desativar acesso" : "Reativar acesso"}
-        </MenuItem>
-        <MenuItem
-          sx={{ color: "error.main" }}
-          onClick={() => {
-            setAnchor(null);
-            setConfirm(true);
-          }}
-        >
-          Remover da empresa
+        {member.blocked ? (
+          <MenuItem onClick={pick(() => run("unblock"))}>Desbloquear conta</MenuItem>
+        ) : (
+          <MenuItem onClick={pick(() => setConfirm("block"))}>Bloquear conta</MenuItem>
+        )}
+        {!member.blocked && (
+          <MenuItem onClick={pick(() => run("update", { status: member.status === "active" ? "disabled" : "active" }))}>
+            {member.status === "active" ? "Pausar acesso a esta empresa" : "Reativar acesso"}
+          </MenuItem>
+        )}
+        <MenuItem onClick={pick(() => setConfirm("remove"))}>Remover da empresa</MenuItem>
+        <MenuItem sx={{ color: "error.main" }} onClick={pick(() => setConfirm("delete-account"))}>
+          Excluir conta
         </MenuItem>
       </Menu>
-      <Dialog open={confirm} onClose={() => setConfirm(false)}>
-        <DialogTitle>Remover {member.name}?</DialogTitle>
+      <Dialog open={Boolean(c)} onClose={() => setConfirm(null)}>
+        <DialogTitle>{c?.title}</DialogTitle>
         <DialogContent>
-          <Typography>A pessoa perde o acesso a esta empresa. O histórico de ações dela continua registrado.</Typography>
+          <Typography>{c?.text}</Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setConfirm(false)}>Cancelar</Button>
+          <Button onClick={() => setConfirm(null)}>Cancelar</Button>
           <Button
-            color="error"
+            color={c?.color}
             variant="contained"
             onClick={() => {
-              setConfirm(false);
-              run("remove");
+              const a = confirm;
+              setConfirm(null);
+              run(a);
             }}
           >
-            Remover
+            {c?.label}
           </Button>
         </DialogActions>
       </Dialog>
@@ -580,11 +588,11 @@ function MemberActions({ member, onChanged }) {
   );
 }
 
-function MembersPage() {
+export function MembersPage() {
   const { me } = useSession();
   const [params, setParams] = useSearchParams();
   const allowed = can(me.role, "usuarios", "write");
-  const { data, error, reload } = useApi(allowed ? "/api/members?action=list" : "/api/status");
+  const { data, error, reload } = useApi(allowed ? "/api/members?action=list" : "/api/auth?action=status");
   const [dialog, setDialog] = useState(params.get("convidar") === "1" ? { key: 0 } : null);
   const toast = useToast();
 
@@ -630,7 +638,7 @@ function MembersPage() {
         {data.members.map((m, i) => (
           <Fragment key={m.id}>
             {i > 0 && <Divider />}
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ p: 2, alignItems: { sm: "center" }, opacity: m.status === "active" ? 1 : 0.6 }}>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ p: 2, alignItems: { sm: "center" }, opacity: m.status === "active" && !m.blocked ? 1 : 0.6 }}>
               <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flex: 1, minWidth: 0 }}>
                 <Avatar src={m.image ?? undefined} sx={{ bgcolor: "secondary.main" }}>
                   {initials(m.name)}
@@ -641,10 +649,11 @@ function MembersPage() {
                       {m.name}
                     </Typography>
                     {m.isMe && <Chip size="small" label="Você" />}
-                    {m.status === "disabled" && <Chip size="small" color="warning" label="Desativado" />}
+                    {m.blocked ? <Chip size="small" color="error" label="Bloqueado" /> : m.status === "disabled" && <Chip size="small" color="warning" label="Pausado" />}
                   </Stack>
                   <Typography noWrap variant="body2" color="text.secondary">
                     {m.email}
+                    {m.lastSeenAt ? ` · último acesso ${formatDate(m.lastSeenAt)}` : " · nunca entrou"}
                   </Typography>
                 </Box>
               </Stack>
@@ -750,7 +759,7 @@ function CategoryDialog({ kind, editing, all, onClose, onSaved }) {
     setPending(true);
     setError(null);
     try {
-      const res = await api("/api/categories?action=save", { body: { id: editing?.id, kind, name, parentId, dreLine } });
+      const res = await api("/api/catalog?action=category-save", { body: { id: editing?.id, kind, name, parentId, dreLine } });
       toast({ message: res.message });
       onSaved();
       onClose();
@@ -829,7 +838,7 @@ function CategoryRow({ row, child, canEdit, onEdit, onChanged }) {
   async function toggle(isActive) {
     setPending(true);
     try {
-      const res = await api("/api/categories?action=set-active", { body: { id: row.id, isActive } });
+      const res = await api("/api/catalog?action=category-set-active", { body: { id: row.id, isActive } });
       toast({ message: res.message });
       onChanged();
     } catch (err) {
@@ -867,12 +876,12 @@ function CategoryRow({ row, child, canEdit, onEdit, onChanged }) {
   );
 }
 
-function CategoriesPage() {
+export function CategoriesPage() {
   const { me } = useSession();
   const [params, setParams] = useSearchParams();
   const allowed = can(me.role, "categorias");
   const canEdit = can(me.role, "categorias", "write");
-  const { data, error, reload } = useApi(allowed ? "/api/categories?action=list" : "/api/status");
+  const { data, error, reload } = useApi(allowed ? "/api/catalog?action=categories" : "/api/auth?action=status");
   const [kind, setKind] = useState("despesa");
   const [showInactive, setShowInactive] = useState(false);
   const [dialog, setDialog] = useState(params.get("nova") === "1" && canEdit ? { editing: null, key: 0 } : null);

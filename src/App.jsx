@@ -19,6 +19,11 @@ import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import ShoppingCartOutlined from "@mui/icons-material/ShoppingCartOutlined";
 import SpaceDashboardOutlined from "@mui/icons-material/SpaceDashboardOutlined";
 import WarehouseOutlined from "@mui/icons-material/WarehouseOutlined";
+import AdminPanelSettingsOutlined from "@mui/icons-material/AdminPanelSettingsOutlined";
+import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
+import ReceiptOutlined from "@mui/icons-material/ReceiptOutlined";
+import SmartToyOutlined from "@mui/icons-material/SmartToyOutlined";
+import TaskAltOutlined from "@mui/icons-material/TaskAltOutlined";
 import Avatar from "@mui/material/Avatar";
 import Badge from "@mui/material/Badge";
 import BottomNavigation from "@mui/material/BottomNavigation";
@@ -50,6 +55,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api } from "./api";
 import { AuthRoutes } from "./AuthPages";
+import { Admin } from "./Admin";
+import { AssistantDrawer } from "./Assistant";
 import { Calendar } from "./Calendar";
 import { Dashboard } from "./Dashboard";
 import { Finance } from "./Finance";
@@ -57,10 +64,12 @@ import { NoCompany } from "./Onboarding";
 import { Products } from "./Products";
 import { Profile } from "./Profile";
 import { Purchases } from "./Purchases";
+import { Quote } from "./Quote";
 import { Reports } from "./Reports";
 import { Settings } from "./Settings";
 import { Stock } from "./Stock";
 import { Suppliers } from "./Suppliers";
+import { Tasks } from "./Tasks";
 import { can, formatDateTime, initials, NAV_ITEMS, ROLE_LABELS } from "./shared";
 import { theme } from "./theme";
 import { Loading, ThemeToggle, ToastProvider } from "./ui";
@@ -147,6 +156,9 @@ function AppRoutes() {
         <Route path="/produtos/*" element={<Products />} />
         <Route path="/estoque/*" element={<Stock />} />
         <Route path="/relatorios/*" element={<Reports />} />
+        <Route path="/tarefas/*" element={<Tasks />} />
+        <Route path="/cotacao" element={<Quote />} />
+        <Route path="/admin/*" element={<Admin />} />
         <Route path="/onboarding" element={<Navigate to="/inicio" replace />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
@@ -176,6 +188,9 @@ const ICONS = {
   produtos: <Inventory2Outlined />,
   estoque: <WarehouseOutlined />,
   relatorios: <InsertChartOutlined />,
+  tarefas: <TaskAltOutlined />,
+  cotacao: <AutoAwesomeOutlined />,
+  admin: <AdminPanelSettingsOutlined />,
   configuracoes: <SettingsOutlined />,
 };
 const BOTTOM_PREFERENCE = ["inicio", "financeiro", "estoque", "calendario", "produtos", "compras", "fornecedores"];
@@ -223,7 +238,7 @@ function Wordmark({ compact }) {
         <Typography noWrap sx={{ fontWeight: 600, fontSize: compact ? 22 : 30, letterSpacing: "-0.045em", lineHeight: 1, maxWidth: compact ? 180 : 280 }}>
           {name.toLowerCase()}
         </Typography>
-        <Typography sx={{ fontSize: compact ? 10 : 11.5, lineHeight: 1.1, mt: 0.25, fontWeight: 500 }}>{me.company.settings?.demo ? "demonstração · gestão." : "gestão."}</Typography>
+        <Typography sx={{ fontSize: compact ? 10 : 11.5, lineHeight: 1.1, mt: 0.25, fontWeight: 500, whiteSpace: "nowrap" }}>{me.company.settings?.demo ? (compact ? "demo · gestão." : "demonstração · gestão.") : "gestão."}</Typography>
       </Box>
     </ButtonBase>
   );
@@ -302,6 +317,7 @@ function AppShell({ children }) {
   const { setMode } = useColorScheme();
   const [moreOpen, setMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const role = me.role;
 
   const savedTheme = me.user.theme;
@@ -344,12 +360,19 @@ function AppShell({ children }) {
             </Box>
           </Box>
           <TopPills items={topItems} pathname={pathname} />
-          <Stack direction="row" spacing={1} sx={{ flex: 1, justifyContent: "flex-end", alignItems: "center" }}>
+          <Stack direction="row" spacing={{ xs: 0.5, sm: 1 }} sx={{ flex: 1, justifyContent: "flex-end", alignItems: "center" }}>
             <Tooltip title="Buscar (Ctrl K)">
-              <IconButton aria-label="Buscar" onClick={() => setSearchOpen(true)} sx={{ ...roundIcon, width: { xs: 42, md: 50 }, height: { xs: 42, md: 50 } }}>
+              <IconButton aria-label="Buscar" onClick={() => setSearchOpen(true)} sx={{ ...roundIcon, width: { xs: 40, md: 50 }, height: { xs: 40, md: 50 } }}>
                 <SearchRounded />
               </IconButton>
             </Tooltip>
+            {can(role, "assistente") && (
+              <Tooltip title="Assistente de IA">
+                <IconButton aria-label="Assistente de IA" onClick={() => setAssistantOpen(true)} sx={{ ...roundIcon, width: { xs: 40, md: 50 }, height: { xs: 40, md: 50 } }}>
+                  <SmartToyOutlined />
+                </IconButton>
+              </Tooltip>
+            )}
             <QuickCreate role={role} />
             <NotificationsButton />
             {can(role, "empresa") && (
@@ -375,7 +398,7 @@ function AppShell({ children }) {
         className="no-print"
         sx={{ display: { xs: "block", md: "none" }, position: "fixed", left: 12, right: 12, bottom: "calc(12px + env(safe-area-inset-bottom))", zIndex: (t) => t.zIndex.appBar }}
       >
-        <Paper sx={{ borderRadius: 999, border: 1, borderColor: "divider", boxShadow: "0 10px 30px rgba(15,30,40,.12)", overflow: "hidden", p: 0.75 }}>
+        <Paper sx={{ borderRadius: "26px", border: 1, borderColor: "divider", boxShadow: "0 10px 30px rgba(15,30,40,.12)", overflow: "hidden", p: 0.75 }}>
           <BottomNavigation showLabels value={bottomValue} sx={{ height: 62, bgcolor: "transparent", gap: 0.5 }}>
             {[...bottomItems, { key: "mais", label: "Mais" }].map((item) => {
               const active = bottomValue === item.key;
@@ -385,7 +408,7 @@ function AppShell({ children }) {
                 icon: item.key === "mais" ? <MenuRounded /> : ICONS[item.key],
                 sx: {
                   minWidth: 0,
-                  borderRadius: 999,
+                  borderRadius: "20px",
                   color: active ? "primary.contrastText" : "text.secondary",
                   bgcolor: active ? "primary.main" : "transparent",
                   "&.Mui-selected": { color: "primary.contrastText" },
@@ -407,7 +430,7 @@ function AppShell({ children }) {
         anchor="bottom"
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
-        slotProps={{ paper: { sx: { borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: "85dvh", pb: "env(safe-area-inset-bottom)" } } }}
+        slotProps={{ paper: { sx: { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: "85dvh", pb: "env(safe-area-inset-bottom)" } } }}
       >
         <Box sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: "divider", mx: "auto", mt: 1.5, mb: 1 }} />
         <Typography variant="h3" sx={{ px: 3, py: 1 }}>
@@ -435,6 +458,7 @@ function AppShell({ children }) {
       </Drawer>
 
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} role={role} />
+      {can(role, "assistente") && <AssistantDrawer open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
     </Box>
   );
 }
@@ -445,7 +469,9 @@ function QuickCreate({ role }) {
     ...(can(role, "estoque", "write") ? [{ label: "Escanear código", icon: <DocumentScannerOutlined />, to: "/estoque/leitor" }] : []),
     ...(can(role, "financeiro", "write") ? [{ label: "Despesa", icon: <ReceiptLongOutlined />, to: "/financeiro/novo?tipo=despesa" }] : []),
     ...(can(role, "financeiro", "write") ? [{ label: "Receita", icon: <AccountBalanceWalletOutlined />, to: "/financeiro/novo?tipo=receita" }] : []),
+    ...(can(role, "tarefas", "write") ? [{ label: "Tarefa para a equipe", icon: <TaskAltOutlined />, to: "/tarefas?nova=1" }] : []),
     ...(can(role, "compras", "write") ? [{ label: "Compra", icon: <ShoppingCartOutlined />, to: "/compras/nova" }] : []),
+    ...(can(role, "compras", "write") ? [{ label: "Importar nota (XML)", icon: <ReceiptOutlined />, to: "/compras/importar" }] : []),
     ...(can(role, "produtos", "write") ? [{ label: "Produto", icon: <Inventory2Outlined />, to: "/produtos/novo" }] : []),
     ...(can(role, "fornecedores", "write") ? [{ label: "Fornecedor", icon: <LocalShippingOutlined />, to: "/fornecedores/novo" }] : []),
     ...(can(role, "calendario", "write") ? [{ label: "Lembrete", icon: <CalendarMonthOutlined />, to: "/calendario" }] : []),
@@ -457,7 +483,7 @@ function QuickCreate({ role }) {
         <IconButton
           aria-label="Criar"
           onClick={(e) => setAnchor(e.currentTarget)}
-          sx={{ width: { xs: 42, md: 50 }, height: { xs: 42, md: 50 }, bgcolor: "primary.main", color: "primary.contrastText", "&:hover": { bgcolor: "primary.light" } }}
+          sx={{ width: { xs: 40, md: 50 }, height: { xs: 40, md: 50 }, bgcolor: "primary.main", color: "primary.contrastText", "&:hover": { bgcolor: "primary.light" } }}
         >
           <AddRounded />
         </IconButton>
@@ -488,7 +514,7 @@ function NotificationsButton() {
         <IconButton
           aria-label={`Notificações${unread ? `, ${unread} não lidas` : ""}`}
           onClick={(e) => setAnchor(e.currentTarget)}
-          sx={{ ...roundIcon, width: { xs: 42, md: 50 }, height: { xs: 42, md: 50 } }}
+          sx={{ ...roundIcon, width: { xs: 40, md: 50 }, height: { xs: 40, md: 50 } }}
         >
           <Badge variant="dot" invisible={!unread} color="error" overlap="circular" sx={{ "& .MuiBadge-dot": { width: 9, height: 9, borderRadius: "50%", border: "2px solid var(--mui-palette-background-paper)" } }}>
             <NotificationsNoneRounded />
@@ -555,8 +581,8 @@ function UserMenu() {
   const user = me.user;
   return (
     <>
-      <ButtonBase aria-label="Menu do perfil" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: 999, gap: 1.25, pl: 0.5, pr: { xs: 0.5, xl: 1 }, py: 0.5, textAlign: "left" }}>
-        <Avatar src={user.image ?? undefined} sx={{ width: { xs: 42, md: 50 }, height: { xs: 42, md: 50 }, fontSize: 17, bgcolor: "secondary.main" }}>
+      <ButtonBase aria-label="Menu do perfil" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: "18px", gap: 1.25, pl: 0.5, pr: { xs: 0.5, xl: 1 }, py: 0.5, textAlign: "left" }}>
+        <Avatar src={user.image ?? undefined} sx={{ width: { xs: 40, md: 50 }, height: { xs: 40, md: 50 }, fontSize: 17, bgcolor: "secondary.main" }}>
           {initials(user.name)}
         </Avatar>
         <Box sx={{ display: { xs: "none", xl: "block" }, minWidth: 0 }}>

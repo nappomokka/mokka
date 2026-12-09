@@ -11,14 +11,14 @@ import { z } from "zod";
 export const ROLES = ["proprietario", "gerente", "financeiro", "estoque"];
 
 export const ROLE_LABELS = {
-  proprietario: "Proprietário",
+  proprietario: "Administrador",
   gerente: "Gerente",
   financeiro: "Financeiro",
   estoque: "Estoque",
 };
 
 export const ROLE_DESCRIPTIONS = {
-  proprietario: "Acesso total, inclusive usuários e configurações da empresa.",
+  proprietario: "Controle total: contas, categorias, fornecedores, configurações, especiais e comentários.",
   gerente: "Operação e financeiro completos, sem administrar usuários e dados da empresa.",
   financeiro: "Financeiro, compras, fornecedores e relatórios. Estoque só para consulta.",
   estoque: "Produtos e estoque. Fornecedores e compras só para consulta, sem financeiro.",
@@ -36,6 +36,10 @@ export const MODULES = [
   "categorias",
   "empresa",
   "usuarios",
+  "tarefas",
+  "assistente",
+  "cotacao",
+  "admin",
 ];
 
 const ALL_WRITE = Object.fromEntries(MODULES.map((m) => [m, "write"]));
@@ -43,7 +47,7 @@ const ALL_WRITE = Object.fromEntries(MODULES.map((m) => [m, "write"]));
 /** Fonte única de permissões: menu, telas e servidor usam esta tabela. */
 export const PERMISSIONS = {
   proprietario: ALL_WRITE,
-  gerente: { ...ALL_WRITE, empresa: "read", usuarios: "none" },
+  gerente: { ...ALL_WRITE, empresa: "read", usuarios: "none", admin: "none" },
   financeiro: {
     painel_financeiro: "write",
     fornecedores: "write",
@@ -56,6 +60,10 @@ export const PERMISSIONS = {
     categorias: "read",
     empresa: "read",
     usuarios: "none",
+    tarefas: "write",
+    assistente: "write",
+    cotacao: "write",
+    admin: "none",
   },
   estoque: {
     painel_financeiro: "none",
@@ -69,6 +77,10 @@ export const PERMISSIONS = {
     categorias: "read",
     empresa: "read",
     usuarios: "none",
+    tarefas: "write",
+    assistente: "write",
+    cotacao: "read",
+    admin: "none",
   },
 };
 
@@ -398,7 +410,10 @@ export const NAV_ITEMS = [
   { key: "compras", label: "Compras", href: "/compras", module: "compras", phase: 3, description: "Pedidos, recebimento total ou parcial, entrada no estoque e geração das contas a pagar." },
   { key: "produtos", label: "Produtos", href: "/produtos", module: "produtos", phase: 3, description: "Produtos, insumos, códigos de barras, fornecedores, unidades e custo médio." },
   { key: "estoque", label: "Estoque", href: "/estoque", module: "estoque", phase: 3, description: "Movimentações, inventário, lotes, validade, alertas de mínimo e leitor pela câmera." },
+  { key: "tarefas", label: "Tarefas", href: "/tarefas", module: "tarefas", phase: 5, description: "Tarefas enviadas para a equipe, com prazo, responsável e comentários." },
+  { key: "cotacao", label: "Cotação mágica", short: "Cotação", href: "/cotacao", module: "cotacao", phase: 5, description: "Catálogos dos fornecedores x lista de compras: o mais barato de cada item." },
   { key: "relatorios", label: "DRE e relatórios", short: "Relatórios", href: "/relatorios", module: "relatorios", phase: 4, description: "DRE gerencial, CMV, margens, fluxo de caixa e exportação em PDF e CSV." },
+  { key: "admin", label: "Admin", href: "/admin", module: "admin", phase: 5, description: "Contas, fornecedores, categorias, especiais e registro de atividades." },
   { key: "configuracoes", label: "Configurações", href: "/configuracoes", phase: 1, description: "Empresa, usuários e categorias." },
 ];
 
@@ -719,4 +734,75 @@ export function toCsv(columns, rows) {
   const head = columns.map((c) => csvCell(c.label)).join(";");
   const body = rows.map((r) => columns.map((c) => csvCell(r[c.key])).join(";"));
   return "﻿" + [head, ...body].join("\r\n");
+}
+
+/* ---------- Tarefas ---------- */
+
+export const TASK_CATEGORIES = {
+  compras: "Compras e pedidos",
+  financeiro: "Financeiro e pagamentos",
+  manutencao: "Manutenção e reparos",
+  estoque: "Estoque e inventário",
+  fornecedores: "Fornecedores",
+  recebimento: "Recebimento de mercadoria",
+  cozinha: "Cozinha e produção",
+  bar: "Bar e bebidas",
+  salao: "Salão e atendimento",
+  delivery: "Delivery",
+  limpeza: "Limpeza e higiene",
+  eventos: "Eventos e reservas",
+  equipe: "Equipe, escalas e RH",
+  marketing: "Marketing e redes sociais",
+  fiscal: "Fiscal, impostos e documentos",
+  vistorias: "Vistorias, licenças e segurança",
+  ti: "Sistemas, internet e equipamentos",
+  administrativo: "Administrativo",
+  outros: "Outros",
+};
+
+export const TASK_PRIORITIES = {
+  baixa: { label: "Baixa", color: "default" },
+  normal: { label: "Normal", color: "info" },
+  alta: { label: "Alta", color: "warning" },
+  urgente: { label: "Urgente", color: "error" },
+};
+
+export const TASK_STATUS = {
+  aberta: { label: "A fazer", color: "info" },
+  andamento: { label: "Em andamento", color: "warning" },
+  concluida: { label: "Concluída", color: "success" },
+  cancelada: { label: "Cancelada", color: "default" },
+};
+
+/** Registros que aceitam comentários, especiais e vínculo com tarefas. */
+export const NOTE_ENTITIES = {
+  entry: { label: "Lançamento", module: "financeiro", table: "financial_entries" },
+  purchase: { label: "Compra", module: "compras", table: "purchase_orders" },
+  supplier: { label: "Fornecedor", module: "fornecedores", table: "suppliers" },
+  product: { label: "Produto", module: "produtos", table: "products" },
+  task: { label: "Tarefa", module: "tarefas", table: "tasks" },
+};
+
+/* ---------- Códigos de barras ---------- */
+
+/** Dígito verificador GTIN (EAN-8/12/13/14). */
+export function gtinCheckDigit(body) {
+  const digits = String(body).split("").reverse();
+  const sum = digits.reduce((acc, d, i) => acc + Number(d) * (i % 2 === 0 ? 3 : 1), 0);
+  return String((10 - (sum % 10)) % 10);
+}
+export const isValidGtin = (code) => /^(\d{8}|\d{12}|\d{13}|\d{14})$/.test(String(code)) && gtinCheckDigit(String(code).slice(0, -1)) === String(code).slice(-1);
+
+/** Unidade de nota fiscal (uCom/uTrib) → unidade do sistema. */
+export function unitFromInvoice(u) {
+  const s = String(u ?? "").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (/^(KG|KILO|QUILO)/.test(s)) return "kg";
+  if (/^(G|GR|GRAMA)/.test(s)) return "g";
+  if (/^(ML)/.test(s)) return "ml";
+  if (/^(L|LT|LTS|LITRO)/.test(s)) return "L";
+  if (/^(CX|CAIXA)/.test(s)) return "cx";
+  if (/^(PCT|PC|PT|PACOTE|FD|FARDO|SC|SACO)/.test(s)) return "pct";
+  if (/^(GF|GARR)/.test(s)) return "gf";
+  if (/^(DZ|DUZIA)/.test(s)) return "dz";
+  return "un";
 }

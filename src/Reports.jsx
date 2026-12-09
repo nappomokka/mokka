@@ -271,7 +271,7 @@ function ReportView() {
   const [period, setPeriod] = useState({ preset: "mes", ...periodPreset("mes", me.today) });
   const [f, setF] = useState({ situacao: "abertos", fornecedor: "", categoria: "", produto: "", local: "", dias: "30" });
   const qs = new URLSearchParams({ tipo, de: period.from, ate: period.to, ...f }).toString();
-  const { data, error } = useApi(def ? `/api/reports?action=report&${qs}` : "/api/status");
+  const { data, error } = useApi(def ? `/api/reports?action=report&${qs}` : "/api/auth?action=status");
   if (!def) return <Alert severity="error">Relatório não encontrado.</Alert>;
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const filters = def.filters ?? [];

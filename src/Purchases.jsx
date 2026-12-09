@@ -25,6 +25,10 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
+import { NotesPanel, SpecialStar } from "./Notes";
+import { TaskButton } from "./Tasks";
+import { NfeImport } from "./NfeImport";
 import { api } from "./api";
 import { useSession } from "./App";
 import {
@@ -91,9 +95,14 @@ function PurchaseList() {
         subtitle="Um pedido confirmado gera as contas a pagar; ao receber, a mercadoria entra no estoque com o custo atualizado."
         actions={
           canEdit && (
-            <Button variant="contained" startIcon={<AddRounded />} component={Link} to="/compras/nova">
-              Nova compra
-            </Button>
+            <>
+              <Button variant="outlined" startIcon={<ReceiptLongRounded />} component={Link} to="/compras/importar">
+                Importar nota (XML)
+              </Button>
+              <Button variant="contained" startIcon={<AddRounded />} component={Link} to="/compras/nova">
+                Nova compra
+              </Button>
+            </>
           )
         }
       />
@@ -144,7 +153,7 @@ function PurchaseList() {
             />
           }
           columns={[
-            { key: "number", label: "Pedido", render: (r) => <Typography sx={{ fontWeight: 650 }}>#{r.number}</Typography> },
+            { key: "number", label: "Pedido", render: (r) => <Typography sx={{ fontWeight: 650 }}>#{r.number}<SpecialStar show={r.special} /></Typography> },
             { key: "supplier_name", label: "Fornecedor" },
             { key: "order_date", label: "Data", render: (r) => formatDate(r.order_date) },
             { key: "expected_date", label: "Entrega", render: (r) => <Typography color={r.expected_date && r.expected_date < data.today && ["pedido", "parcial"].includes(r.status) ? "error" : undefined}>{formatDate(r.expected_date) || "—"}</Typography> },
@@ -152,7 +161,7 @@ function PurchaseList() {
             { key: "received", label: "Recebido", render: (r) => (r.status === "cancelado" ? "—" : <LinearProgress variant="determinate" value={Math.min(100, (r.received_ratio ?? 0) * 100)} sx={{ width: 90, height: 6, borderRadius: 3 }} />) },
             { key: "status", label: "Situação", render: (r) => <StatusChip status={r.status} map={PURCHASE_STATUS} /> },
           ]}
-          mobile={(r) => <MobileRow title={`#${r.number} · ${r.supplier_name}`} subtitle={`${formatDate(r.order_date)}${r.expected_date ? ` · entrega ${formatDate(r.expected_date)}` : ""}`} right={<Money value={r.total} strong />} chip={<StatusChip status={r.status} map={PURCHASE_STATUS} />} />}
+          mobile={(r) => <MobileRow title={<>{`#${r.number} · ${r.supplier_name}`}<SpecialStar show={r.special} /></>} subtitle={`${formatDate(r.order_date)}${r.expected_date ? ` · entrega ${formatDate(r.expected_date)}` : ""}`} right={<Money value={r.total} strong />} chip={<StatusChip status={r.status} map={PURCHASE_STATUS} />} />}
         />
       )}
     </>
@@ -488,7 +497,9 @@ function PurchaseDetail() {
         title={`Pedido #${o.number}`}
         subtitle={`${o.supplier_name} · ${formatDate(o.order_date)}`}
         actions={
-          canEdit && (
+          <>
+            <TaskButton entity="purchase" entityId={id} label={`Pedido #${o.number} · ${o.supplier_name}`} category="compras" />
+            {canEdit && (
             <>
               {o.status === "rascunho" && (
                 <>
@@ -506,7 +517,8 @@ function PurchaseDetail() {
                 </Button>
               )}
             </>
-          )
+            )}
+          </>
         }
       />
       <Stack spacing={2}>
@@ -606,6 +618,7 @@ function PurchaseDetail() {
         <Section title="Documentos">
           <Attachments entity="purchase" entityId={id} items={data.attachments} onChange={reload} canEdit={canEdit} />
         </Section>
+        <NotesPanel entity="purchase" id={id} />
         {canEdit && !["cancelado", "recebido"].includes(o.status) && data.receipts.length === 0 && (
           <Box>
             <Button color="error" onClick={() => setCancel(true)}>
@@ -647,6 +660,7 @@ export function Purchases() {
     <Routes>
       <Route index element={<PurchaseList />} />
       <Route path="nova" element={canEdit ? <PurchaseForm /> : <NoAccess />} />
+      <Route path="importar" element={canEdit ? <NfeImport /> : <NoAccess />} />
       <Route path=":id" element={<PurchaseDetail />} />
       <Route path=":id/editar" element={canEdit ? <EditPurchase /> : <NoAccess />} />
     </Routes>

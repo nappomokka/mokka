@@ -1,6 +1,6 @@
 // Equipe: membros, convites e funções.
 //   GET  /api/members?action=list | invite-info&token= | pending
-//   POST /api/members?action=invite | revoke | update | remove | accept
+//   POST /api/members?action=invite | revoke | update | remove | accept | block | unblock | delete-account
 import { getContext, getUser, hashToken, newToken, requireUser } from "./_lib/auth.js";
 import { audit, one, query, tx } from "./_lib/db.js";
 import { isEmailConfigured, requireEmailVerification, sendActionEmail } from "./_lib/email.js";
@@ -23,7 +23,8 @@ export const { GET, POST } = route({
     if (action === "list") {
       const ctx = await getContext(request, "usuarios", "write");
       const members = await query(
-        `select m.id, m.role, m.status, u.id as user_id, u.name, u.email, u.avatar_file_id
+        `select m.id, m.role, m.status, m.created_at, u.id as user_id, u.name, u.email, u.avatar_file_id, u.blocked_at,
+                (select max(s.last_seen_at) from sessions s where s.user_id = u.id) as last_seen_at
            from memberships m join users u on u.id = m.user_id
           where m.company_id = $1 order by u.name`,
         [ctx.companyId],
@@ -40,6 +41,9 @@ export const { GET, POST } = route({
           email: m.email,
           role: m.role,
           status: m.status,
+          blocked: Boolean(m.blocked_at),
+          lastSeenAt: m.last_seen_at,
+          since: m.created_at,
           image: fileUrl(m.avatar_file_id),
           isMe: m.user_id === ctx.userId,
         })),
@@ -170,6 +174,36 @@ export const { GET, POST } = route({
         await audit(db, ctx, "revoke", "invitation", id);
       });
       return json({ ok: true, message: "Convite cancelado." });
+    }
+
+    // Admin: bloquear (sem login), desbloquear e excluir a conta da pessoa.
+    if (action === "block" || action === "unblock" || action === "delete-account") {
+      const id = requireUuid(body.id, "Membro");
+      const msg = await tx(async (db) => {
+        const target = await db.one(
+          "select m.*, u.name, u.email from memberships m join users u on u.id = m.user_id where m.id = $1 and m.company_id = $2 for update",
+          [id, ctx.companyId],
+        );
+        if (!target) throw new HttpError(404, "Conta não encontrada.");
+        if (target.user_id === ctx.userId) throw new HttpError(400, "Você não pode bloquear nem excluir a própria conta.");
+        if (action === "block") {
+          await db.query("update memberships set status = 'disabled' where id = $1", [id]);
+          await db.query("update users set blocked_at = now() where id = $1", [target.user_id]);
+          await db.query("delete from sessions where user_id = $1", [target.user_id]);
+        } else if (action === "unblock") {
+          await db.query("update memberships set status = 'active' where id = $1", [id]);
+          await db.query("update users set blocked_at = null where id = $1", [target.user_id]);
+        } else {
+          await db.query("delete from memberships where id = $1", [id]);
+          const other = await db.one("select count(*)::int as n from memberships where user_id = $1", [target.user_id]);
+          if (other.n === 0) await db.query("delete from users where id = $1", [target.user_id]);
+          else await db.query("delete from sessions where user_id = $1", [target.user_id]);
+        }
+        await assertOwnerRemains(db, ctx.companyId);
+        await audit(db, ctx, action, "account", target.user_id, { name: target.name });
+        return action === "block" ? `${target.name} bloqueado(a): não consegue mais entrar.` : action === "unblock" ? `${target.name} desbloqueado(a).` : `Conta de ${target.name} excluída.`;
+      });
+      return json({ ok: true, message: msg });
     }
 
     if (action === "update" || action === "remove") {

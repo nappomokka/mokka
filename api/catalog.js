@@ -1,8 +1,23 @@
 // Cadastros: fornecedores, produtos, códigos de barras, busca global e listas para formulários.
-//   GET  /api/catalog?action=options | suppliers | supplier | products | product | lookup | search
-//   POST /api/catalog?action=supplier-save | supplier-status | product-save | product-status | product-image | barcode-generate | barcode-link
+//   GET  /api/catalog?action=options | suppliers | supplier | products | product | lookup | search | gtin | categories
+//   POST /api/catalog?action=supplier-save | supplier-status | supplier-delete | product-save | product-status | product-image
+//                            | barcode-generate | barcode-generate-missing | barcode-link | category-save | category-set-active
 import { getContext } from "./_lib/auth.js";
-import { addDays, can, isValidCnpj, isValidCpf, onlyDigits, PAYMENT_METHODS, PRODUCT_TYPES, SUPPLIER_STATUS, UNITS } from "../src/shared.js";
+import {
+  addDays,
+  can,
+  categorySchema,
+  dreLinesFor,
+  fieldErrors,
+  isValidCnpj,
+  isValidCpf,
+  isValidGtin,
+  onlyDigits,
+  PAYMENT_METHODS,
+  PRODUCT_TYPES,
+  SUPPLIER_STATUS,
+  UNITS,
+} from "../src/shared.js";
 import { Fields, owned, ownedCategory, PAID_JOIN, requireWrite } from "./_lib/biz.js";
 import { audit, one, query, tx } from "./_lib/db.js";
 import { fileUrl, HttpError, json, notFoundAction, readImage, readJson, requireUuid, route } from "./_lib/http.js";
@@ -299,6 +314,51 @@ async function productDetail(ctx, id) {
   };
 }
 
+/** Consulta bases externas de código de barras, com limite de tempo curto. */
+async function lookupGtin(code) {
+  const timeout = (ms) => AbortSignal.timeout(ms);
+  if (process.env.COSMOS_TOKEN) {
+    try {
+      const r = await fetch(`https://api.cosmos.bluesoft.com.br/gtins/${code}.json`, {
+        headers: { "X-Cosmos-Token": process.env.COSMOS_TOKEN, "User-Agent": "Cosmos-API-Request" },
+        signal: timeout(6000),
+      });
+      if (r.ok) {
+        const d = await r.json();
+        if (d?.description) {
+          return {
+            source: "Cosmos",
+            name: String(d.description).slice(0, 160),
+            brand: d.brand?.name ?? null,
+            ncm: d.ncm?.code ?? null,
+            image: typeof d.thumbnail === "string" ? d.thumbnail : null,
+          };
+        }
+      }
+    } catch (error) {
+      console.warn("[gtin] cosmos", error?.message);
+    }
+  }
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_pt,brands,quantity,categories`, {
+      headers: { "User-Agent": "GestaoBares/1.0 (contato@gestao.app)" },
+      signal: timeout(6000),
+    });
+    if (r.ok) {
+      const d = await r.json();
+      const p = d?.product;
+      const name = p?.product_name_pt || p?.product_name;
+      if (d?.status === 1 && name) {
+        const qty = p.quantity && !name.toLowerCase().includes(String(p.quantity).toLowerCase()) ? ` ${p.quantity}` : "";
+        return { source: "Open Food Facts", name: `${name}${qty}`.slice(0, 160), brand: String(p.brands ?? "").split(",")[0].trim() || null, ncm: null, image: null };
+      }
+    }
+  } catch (error) {
+    console.warn("[gtin] off", error?.message);
+  }
+  return null;
+}
+
 function ean13(base12) {
   const sum = base12.split("").reduce((acc, d, i) => acc + Number(d) * (i % 2 ? 3 : 1), 0);
   return base12 + ((10 - (sum % 10)) % 10);
@@ -309,6 +369,31 @@ function ean13(base12) {
 export const { GET, POST } = route({
   async GET(request, { url, action }) {
     const p = (k) => url.searchParams.get(k) || "";
+
+    if (action === "categories") {
+      const ctx = await getContext(request, "categorias", "read");
+      const r = await query(
+        `select id, kind, name, parent_id as "parentId", dre_line as "dreLine", is_active as "isActive"
+           from categories where company_id = $1 order by sort_order, name`,
+        [ctx.companyId],
+      );
+      return json({ categories: r.rows });
+    }
+
+    // Dados de um código de barras: primeiro no cadastro, depois em bases externas (Cosmos, se configurado; Open Food Facts).
+    if (action === "gtin") {
+      const ctx = await getContext(request, "produtos");
+      const code = onlyDigits(p("code")).slice(0, 14);
+      if (!code) throw new HttpError(400, "Informe o código.");
+      const local = await one(
+        `select p.id, p.name from product_barcodes b join products p on p.id = b.product_id where b.company_id = $1 and b.code = $2`,
+        [ctx.companyId, code],
+      );
+      if (local) return json({ found: true, source: "cadastro", productId: local.id, name: local.name });
+      if (!isValidGtin(code) || code.startsWith("2")) return json({ found: false, reason: code.startsWith("2") ? "interno" : "invalido" });
+      const info = await lookupGtin(code);
+      return json(info ? { found: true, ...info } : { found: false });
+    }
 
     if (action === "options") {
       const ctx = await getContext(request);
@@ -326,7 +411,7 @@ export const { GET, POST } = route({
             )
           : { rows: [] },
         query(
-          `select p.id, p.name, p.sku, p.unit, p.purchase_unit as "purchaseUnit", p.conversion_factor as "conversionFactor", p.avg_cost as "avgCost",
+          `select p.id, p.name, p.sku, p.sale_price as "salePrice", p.unit, p.purchase_unit as "purchaseUnit", p.conversion_factor as "conversionFactor", p.avg_cost as "avgCost",
                   p.last_cost as "lastCost", p.type, p.status, p.track_batches as "trackBatches", p.default_location_id as "defaultLocationId",
                   c.name as "categoryName", (select string_agg(b.code, ' ') from product_barcodes b where b.product_id = p.id) as codes
              from products p left join categories c on c.id = p.category_id
@@ -631,6 +716,107 @@ export const { GET, POST } = route({
         if (!used) return json({ code });
       }
       throw new HttpError(500, "Não foi possível gerar um código. Tente de novo.");
+    }
+
+    if (action === "barcode-generate-missing") {
+      const ctx = await getContext(request, "produtos", "write");
+      const ids = Array.isArray(body.productIds) ? body.productIds.filter((x) => typeof x === "string").slice(0, 500) : null;
+      const created = await tx(async (db) => {
+        const r = await db.query(
+          `select p.id from products p where p.company_id = $1 and p.status = 'ativo'
+             and not exists (select 1 from product_barcodes b where b.product_id = p.id)
+             and ($2::uuid[] is null or p.id = any($2::uuid[]))`,
+          [ctx.companyId, ids],
+        );
+        let n = 0;
+        for (const row of r.rows) {
+          for (let i = 0; i < 10; i++) {
+            const code = ean13("20" + String(Math.floor(Math.random() * 1e10)).padStart(10, "0"));
+            const ins = await db.query(
+              "insert into product_barcodes (company_id, product_id, code, factor, label) values ($1,$2,$3,1,'Interno') on conflict (company_id, code) do nothing",
+              [ctx.companyId, row.id, code],
+            );
+            if (ins.rowCount) {
+              n += 1;
+              break;
+            }
+          }
+        }
+        await audit(db, ctx, "generate_barcodes", "product", null, { count: n });
+        return n;
+      });
+      return json({ ok: true, count: created, message: created ? `${created} código(s) interno(s) gerado(s).` : "Todos os produtos já têm código." });
+    }
+
+    if (action === "supplier-delete") {
+      const ctx = await getContext(request, "admin", "write");
+      const id = requireUuid(body.id, "Fornecedor");
+      await tx(async (db) => {
+        const sup = await owned(db, "suppliers", id, ctx.companyId, "Fornecedor");
+        const used = await db.one("select count(*)::int as n from purchase_orders where supplier_id = $1", [id]);
+        if (used.n > 0) throw new HttpError(409, `${sup.trade_name} tem ${used.n} compra(s) no histórico. Bloqueie em vez de excluir.`, { code: "IN_USE" });
+        await db.query("delete from suppliers where id = $1 and company_id = $2", [id, ctx.companyId]);
+        await audit(db, ctx, "delete", "supplier", id, { name: sup.trade_name });
+      });
+      return json({ ok: true, message: "Fornecedor excluído." });
+    }
+
+    if (action === "category-save") {
+      const ctx = await getContext(request, "categorias", "write");
+      const parsed = categorySchema.safeParse(body);
+      if (!parsed.success) throw new HttpError(400, "Revise os campos.", { fields: fieldErrors(parsed.error) });
+      const input = parsed.data;
+      const id = body.id ? requireUuid(body.id, "Categoria") : null;
+      const allowed = dreLinesFor(input.kind).map((l) => l.id);
+      if (input.dreLine && !allowed.includes(input.dreLine)) throw new HttpError(400, "Linha da DRE inválida para este tipo.", { fields: { dreLine: "Linha inválida" } });
+      if (allowed.length && !input.dreLine && !input.parentId) throw new HttpError(400, "Escolha a linha da DRE.", { fields: { dreLine: "Obrigatório para receitas e despesas" } });
+      try {
+        const message = await tx(async (db) => {
+          let dreLine = input.dreLine;
+          if (input.parentId) {
+            const parent = await db.one("select * from categories where id = $1 and company_id = $2 and kind = $3 and parent_id is null", [input.parentId, ctx.companyId, input.kind]);
+            if (!parent || parent.id === id) throw new HttpError(400, "Categoria pai inválida.", { fields: { parentId: "Inválida" } });
+            dreLine = dreLine ?? parent.dre_line;
+            if (id) {
+              const child = await db.one("select 1 from categories where parent_id = $1 limit 1", [id]);
+              if (child) throw new HttpError(400, "Esta categoria tem subcategorias e não pode virar subcategoria.");
+            }
+          }
+          if (id) {
+            const r = await db.query(
+              "update categories set name = $3, parent_id = $4, dre_line = $5, updated_at = now() where id = $1 and company_id = $2 and kind = $6",
+              [id, ctx.companyId, input.name, input.parentId, dreLine, input.kind],
+            );
+            if (!r.rowCount) throw new HttpError(404, "Categoria não encontrada.");
+            await audit(db, ctx, "update", "category", id, { name: input.name });
+            return "Categoria atualizada.";
+          }
+          const row = await db.one("insert into categories (company_id, kind, name, parent_id, dre_line) values ($1,$2,$3,$4,$5) returning id", [
+            ctx.companyId,
+            input.kind,
+            input.name,
+            input.parentId,
+            dreLine,
+          ]);
+          await audit(db, ctx, "create", "category", row.id, { name: input.name, kind: input.kind });
+          return "Categoria criada.";
+        });
+        return json({ ok: true, message });
+      } catch (error) {
+        if (error?.code === "23505") throw new HttpError(409, "Já existe uma categoria com esse nome.", { fields: { name: "Nome repetido" } });
+        throw error;
+      }
+    }
+
+    if (action === "category-set-active") {
+      const ctx = await getContext(request, "categorias", "write");
+      const id = requireUuid(body.id, "Categoria");
+      const active = Boolean(body.isActive);
+      await tx(async (db) => {
+        await db.query("update categories set is_active = $3, updated_at = now() where company_id = $2 and (id = $1 or parent_id = $1)", [id, ctx.companyId, active]);
+        await audit(db, ctx, active ? "activate" : "deactivate", "category", id);
+      });
+      return json({ ok: true, message: active ? "Categoria reativada." : "Categoria desativada." });
     }
 
     if (action === "barcode-link") {

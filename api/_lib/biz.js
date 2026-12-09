@@ -347,6 +347,20 @@ export async function runDailyJobs(ctx) {
         key: `reminder:${r.id}:${r.date}:${today}`,
       })),
     );
+
+    // Tarefas com prazo hoje ou atrasadas: aviso só para o responsável.
+    const tasks = await db.query(
+      `select id, title, due_date, assigned_to from tasks
+        where company_id = $1 and status in ('aberta','andamento') and assigned_to is not null and due_date <= $2`,
+      [companyId, today],
+    );
+    for (const t of tasks.rows) {
+      await db.query(
+        `insert into notifications (company_id, user_id, type, title, body, link, dedupe_key) values ($1,$2,'tarefa',$3,$4,$5,$6)
+         on conflict (user_id, dedupe_key) do nothing`,
+        [companyId, t.assigned_to, t.due_date === today ? `Tarefa para hoje: ${t.title}` : `Tarefa atrasada: ${t.title}`, t.due_date === today ? null : `Prazo era ${formatDate(t.due_date)}`, `/tarefas/${t.id}`, `taskdue:${t.id}:${today}`],
+      );
+    }
     return true;
   });
 }

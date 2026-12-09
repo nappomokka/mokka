@@ -25,6 +25,8 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Labels } from "./Labels";
+import { NotesPanel } from "./Notes";
 import { api } from "./api";
 import { useSession } from "./App";
 import { can, formatDate, formatDateTime, formatMoney, formatNumber, moneyInput, MOVEMENT_TYPES, PRODUCT_TYPES, UNITS } from "./shared";
@@ -84,11 +86,16 @@ function ProductList() {
         title="Produtos"
         subtitle="Produtos de revenda, insumos e materiais de consumo, com códigos, fornecedores e custos."
         actions={
-          canEdit && (
-            <Button variant="contained" startIcon={<AddRounded />} component={Link} to="/produtos/novo">
-              Novo produto
+          <>
+            <Button variant="outlined" startIcon={<QrCode2Rounded />} component={Link} to="/produtos/etiquetas">
+              Etiquetas
             </Button>
-          )
+            {canEdit && (
+              <Button variant="contained" startIcon={<AddRounded />} component={Link} to="/produtos/novo">
+                Novo produto
+              </Button>
+            )}
+          </>
         }
       />
       <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} sx={{ mb: 2 }}>
@@ -193,11 +200,11 @@ function ProductForm({ initial }) {
   const options = useOptions();
   const [params] = useSearchParams();
   const [v, setV] = useState(() => ({
-    name: initial?.name ?? "",
+    name: initial?.name ?? params.get("nome") ?? "",
     type: initial?.type ?? "insumo",
     sku: initial?.sku ?? "",
     categoryId: initial?.categoryId ?? "",
-    brand: initial?.brand ?? "",
+    brand: initial?.brand ?? params.get("marca") ?? "",
     description: initial?.description ?? "",
     status: initial?.status ?? "ativo",
     unit: initial?.unit ?? "un",
@@ -222,6 +229,18 @@ function ProductForm({ initial }) {
     try {
       const r = await api("/api/catalog?action=barcode-generate", { body: {} });
       setV((x) => ({ ...x, barcodes: [...x.barcodes, { code: r.code, factor: "1", label: "Interno" }] }));
+    } catch (e) {
+      toast({ message: e.message, severity: "error" });
+    }
+  }
+
+  async function fillFromCode(code) {
+    try {
+      const g = await api(`/api/catalog?action=gtin&code=${encodeURIComponent(code)}`);
+      if (!g.found) return toast({ message: "Não encontrei este código nas bases públicas. Preencha à mão.", severity: "info" });
+      if (g.source === "cadastro") return toast({ message: `Este código já é do produto ${g.name}.`, severity: "warning" });
+      setV((x) => ({ ...x, name: x.name || g.name, brand: x.brand || g.brand || "" }));
+      toast({ message: `Dados encontrados (${g.source}): ${g.name}` });
     } catch (e) {
       toast({ message: e.message, severity: "error" });
     }
@@ -344,6 +363,11 @@ function ProductForm({ initial }) {
                 />
                 <QtyField size="small" label="Vale quantos" unit={v.unit} value={b.factor} onChange={(f) => setV((x) => ({ ...x, barcodes: x.barcodes.map((y, j) => (j === i ? { ...y, factor: f } : y)) }))} sx={{ maxWidth: { sm: 180 } }} />
                 <TextField size="small" label="Rótulo" placeholder="Unidade, caixa…" value={b.label} onChange={(e) => setV((x) => ({ ...x, barcodes: x.barcodes.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)) }))} sx={{ maxWidth: { sm: 200 } }} />
+                {/^\d{8,14}$/.test(b.code) && !b.code.startsWith("2") && (
+                  <Button size="small" onClick={() => fillFromCode(b.code)} sx={{ flexShrink: 0 }}>
+                    Buscar dados
+                  </Button>
+                )}
                 <IconButton aria-label="Remover código" onClick={() => setV((x) => ({ ...x, barcodes: x.barcodes.filter((_, j) => j !== i) }))}>
                   <CloseRounded />
                 </IconButton>
@@ -487,6 +511,9 @@ function ProductDetail() {
                 </Button>
               </>
             )}
+            <Button variant="outlined" startIcon={<QrCode2Rounded />} component={Link} to={`/produtos/etiquetas?ids=${id}`}>
+              Etiqueta
+            </Button>
             {canEdit && (
               <Button variant="outlined" startIcon={<EditRounded />} component={Link} to={`/produtos/${id}/editar`}>
                 Editar
@@ -613,6 +640,7 @@ function ProductDetail() {
               <ImageUpload src={p.imageUrl} fallback={<Inventory2Rounded />} label={p.name} uploadPath={`/api/catalog?action=product-image&id=${id}`} removePath={`/api/catalog?action=product-image&id=${id}&remove=1`} onDone={reload} variant="rounded" />
             </Section>
           )}
+          <NotesPanel entity="product" id={id} />
         </Stack>
       )}
 
@@ -650,6 +678,7 @@ export function Products() {
     <Routes>
       <Route index element={<ProductList />} />
       <Route path="novo" element={canEdit ? <ProductForm /> : <NoAccess />} />
+      <Route path="etiquetas" element={<Labels />} />
       <Route path=":id" element={<ProductDetail />} />
       <Route path=":id/editar" element={canEdit ? <EditProduct /> : <NoAccess />} />
     </Routes>

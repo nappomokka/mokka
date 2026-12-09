@@ -49,7 +49,7 @@ export class DbNotConfigured extends Error {
 }
 
 // Versão do esquema. Ao mudar o SQL abaixo, some 1 e escreva a alteração em MIGRATIONS.
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 const SCHEMA = `
 create table if not exists users (
@@ -571,6 +571,91 @@ create index if not exists stock_movements_product_only_idx on stock_movements (
 create index if not exists stock_batches_product_idx on stock_batches (product_id);
 create index if not exists settlements_account_idx on settlements (account_id);
 create index if not exists financial_entries_purchase_idx on financial_entries (purchase_id) where purchase_id is not null;
+`,
+  // Tarefas, comentários, especiais, catálogos de fornecedores e importação de NF-e.
+  4: `
+alter table files drop constraint if exists files_size_bytes_check;
+alter table files add constraint files_size_bytes_check check (size_bytes > 0 and size_bytes <= 4404019);
+
+create table if not exists tasks (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  title text not null,
+  description text,
+  category text not null default 'outros',
+  priority text not null default 'normal' check (priority in ('baixa','normal','alta','urgente')),
+  status text not null default 'aberta' check (status in ('aberta','andamento','concluida','cancelada')),
+  assigned_to uuid references users(id) on delete set null,
+  due_date date,
+  due_time text,
+  entity text,
+  entity_id uuid,
+  completed_at timestamptz,
+  completed_by uuid references users(id) on delete set null,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists tasks_company_idx on tasks (company_id, status, due_date);
+create index if not exists tasks_assigned_idx on tasks (company_id, assigned_to, status);
+
+create table if not exists comments (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  entity text not null,
+  entity_id uuid not null,
+  body text not null,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+create index if not exists comments_entity_idx on comments (company_id, entity, entity_id, created_at);
+
+create table if not exists marks (
+  company_id uuid not null references companies(id) on delete cascade,
+  entity text not null,
+  entity_id uuid not null,
+  note text,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  primary key (company_id, entity, entity_id)
+);
+
+create table if not exists supplier_catalogs (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  supplier_id uuid not null references suppliers(id) on delete cascade,
+  title text not null,
+  source text not null default 'arquivo',
+  file_id uuid references files(id) on delete set null,
+  file_name text,
+  valid_until date,
+  status text not null default 'pronto' check (status in ('pronto','erro')),
+  error text,
+  item_count int not null default 0,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists supplier_catalogs_idx on supplier_catalogs (company_id, supplier_id, created_at desc);
+
+create table if not exists catalog_items (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  catalog_id uuid not null references supplier_catalogs(id) on delete cascade,
+  name text not null,
+  brand text,
+  code text,
+  pack text,
+  unit text,
+  pack_qty numeric(14,4),
+  price numeric(14,4) not null,
+  unit_price numeric(14,4)
+);
+create index if not exists catalog_items_catalog_idx on catalog_items (catalog_id);
+
+alter table purchase_orders add column if not exists nfe_key text;
+create unique index if not exists purchase_orders_nfe_uq on purchase_orders (company_id, nfe_key) where nfe_key is not null;
+alter table users add column if not exists blocked_at timestamptz;
 `,
 };
 

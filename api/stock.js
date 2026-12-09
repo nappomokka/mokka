@@ -2,6 +2,7 @@
 //   GET  /api/stock?action=overview | movements | batches | purchases | purchase | counts | count
 //   POST /api/stock?action=movement | transfer | reverse | location-save | purchase-save | purchase-confirm |
 //                          purchase-receive | purchase-cancel | count-create | count-save | count-complete | count-cancel
+//                          | nfe-preview | nfe-import
 import { getContext } from "./_lib/auth.js";
 import {
   addDays,
@@ -20,6 +21,7 @@ import {
 } from "../src/shared.js";
 import { addMovement, ensureBatch, Fields, owned, PAID_JOIN, stockBalance } from "./_lib/biz.js";
 import { audit, one, query, tx } from "./_lib/db.js";
+import { importNote, normalizeNote, previewNote } from "./_lib/nfe.js";
 import { fileUrl, HttpError, json, notFoundAction, readJson, requireUuid, route } from "./_lib/http.js";
 
 const PURCHASE_TOTALS = `
@@ -272,7 +274,9 @@ export const { GET, POST } = route({
     if (action === "purchases") {
       const ctx = await getContext(request, "compras");
       const r = await query(
-        `select o.id, o.number, o.status, o.order_date, o.expected_date, o.invoice_number, s.trade_name as supplier_name, ${PURCHASE_TOTALS}
+        `select o.id, o.number, o.status, o.order_date, o.expected_date, o.invoice_number, s.trade_name as supplier_name, ${PURCHASE_TOTALS},
+                exists (select 1 from marks mk where mk.company_id = o.company_id and mk.entity = 'purchase' and mk.entity_id = o.id) as special,
+                (select count(*)::int from comments k where k.company_id = o.company_id and k.entity = 'purchase' and k.entity_id = o.id and k.deleted_at is null) as comment_count
            from purchase_orders o join suppliers s on s.id = o.supplier_id
           where o.company_id = $1 and ($2 = '' or o.status = $2) and ($3 = '' or o.supplier_id::text = $3)
             and ($4 = '' or lower(s.trade_name) like '%' || $4 || '%' or o.number::text = $4 or coalesce(o.invoice_number,'') = $4)
@@ -535,6 +539,28 @@ export const { GET, POST } = route({
           ? `Pedido #${result.number} confirmado${result.payables ? ` e ${result.payables === 1 ? "conta a pagar gerada" : `${result.payables} parcelas a pagar geradas`}` : ""}.`
           : `Rascunho #${result.number} salvo.`,
       });
+    }
+
+    if (action === "nfe-preview") {
+      const ctx = await getContext(request, "compras", "write");
+      const note = normalizeNote(body.note);
+      const db = { one, query };
+      return json(await previewNote(db, ctx, note));
+    }
+
+    if (action === "nfe-import") {
+      const ctx = await getContext(request, "compras", "write");
+      const note = normalizeNote(body.note);
+      const mode = body.mode === "cadastrar" ? "cadastrar" : "receber";
+      if (mode === "receber" && !can(ctx.role, "estoque", "write")) throw new HttpError(403, "Lançar a nota como recebida exige permissão de estoque.");
+      if (!can(ctx.role, "produtos", "write")) throw new HttpError(403, "Cadastrar produtos da nota exige permissão de produtos.");
+      try {
+        const res = await tx((db) => importNote(db, ctx, note, { ...body, mode }, { nextPurchaseNumber, generatePayables }));
+        return json({ ok: true, ...res });
+      } catch (error) {
+        if (error?.code === "23505") throw new HttpError(409, "Esta nota já foi importada.");
+        throw error;
+      }
     }
 
     if (action === "purchase-confirm") {

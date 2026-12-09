@@ -50,7 +50,7 @@ async function cmvData(ctx, from, to) {
 }
 
 /** Totais por linha da DRE no período (competência). Compras de estoque ficam de fora: entram pelo CMV. */
-async function dreData(ctx, from, to) {
+export async function dreData(ctx, from, to) {
   const entries = await query(
     `select e.kind, coalesce(c.dre_line, pc.dre_line) as line, sum(e.amount) as total, count(*) as n
        from financial_entries e left join categories c on c.id = e.category_id left join categories pc on pc.id = c.parent_id

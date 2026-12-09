@@ -659,7 +659,7 @@ export async function createDemo(db, today) {
         }
         const late = chance(0.06) ? Math.floor(between(1, 5)) : 0;
         const payDay = addDays(due, late) <= addDays(today, -1) ? addDays(due, late) : due;
-        pay(id, payDay, parts[idx], po.method === "pix" ? (chance(0.3) ? CASH : BANK) : BANK, po.method, late ? { fine: parts[idx] * 0.02, interest: parts[idx] * 0.00033 * late } : {});
+        pay(id, payDay, parts[idx], po.method === "pix" ? (chance(0.08) ? CASH : BANK) : BANK, po.method, late ? { fine: parts[idx] * 0.02, interest: parts[idx] * 0.00033 * late } : {});
       } else if (due === today && chance(0.5)) {
         pay(id, today, parts[idx], BANK, po.method);
       }
@@ -910,6 +910,71 @@ export async function createDemo(db, today) {
     [["id", "uuid"], ["company_id", "uuid"], ["title", "text"], ["kind", "text"], ["date", "date"], ["time", "text"], ["done_at", "timestamptz"], ["created_by", "uuid"]],
     REMINDERS.map(([d, t, k, time, done]) => [randomUUID(), C, t, k, addDays(today, d), time, done ? ts(addDays(today, d), "18:00") : null, MANAGER]),
   );
+  /* ---------- tarefas, comentários e especiais ---------- */
+  const TASKS = [
+    ["Conferir a entrega da Peixaria (salmão veio com gelo?)", "recebimento", "alta", STOCK, MANAGER, 0, "aberta"],
+    ["Pagar boleto da Águas da Baixada atrasado", "financeiro", "urgente", FIN, OWNER, -2, "aberta"],
+    ["Orçar troca da borracha da câmara fria", "manutencao", "normal", MANAGER, OWNER, 5, "andamento"],
+    ["Contagem do depósito antes do fim de semana", "estoque", "alta", STOCK, MANAGER, 2, "aberta"],
+    ["Fechar escala de garçons para o Réveillon", "equipe", "alta", MANAGER, OWNER, 10, "andamento"],
+    ["Pedir catálogo novo da Adega Porto para o fim de ano", "fornecedores", "normal", MANAGER, OWNER, 3, "aberta"],
+    ["Enviar fotos do cardápio de verão para a agência", "marketing", "baixa", MANAGER, OWNER, 7, "aberta"],
+    ["Renovar o alvará de funcionamento", "vistorias", "alta", OWNER, FIN, 20, "aberta"],
+    ["Limpeza pesada da coifa", "limpeza", "normal", STOCK, MANAGER, -6, "concluida"],
+    ["Conferir notas fiscais de novembro com o contador", "fiscal", "normal", FIN, OWNER, -4, "concluida"],
+  ];
+  const taskIds = [];
+  for (const [title, category, priority, to, from, due, status] of TASKS) {
+    const id = randomUUID();
+    taskIds.push(id);
+    await db.query(
+      `insert into tasks (id, company_id, title, category, priority, status, assigned_to, due_date, created_by, created_at, completed_at, completed_by)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      [id, C, title, category, priority, status, to, addDays(today, due), from, ts(addDays(today, Math.min(due, 0) - 3), "10:00"), status === "concluida" ? ts(addDays(today, due), "17:00") : null, status === "concluida" ? to : null],
+    );
+  }
+  const COMMENTS = [
+    ["task", taskIds[2], MANAGER, "O técnico da Polar vem quinta às 10h para medir."],
+    ["task", taskIds[2], OWNER, "Ok, pede duas propostas antes de fechar."],
+    ["task", taskIds[4], MANAGER, "Faltam 3 pessoas para o turno da madrugada."],
+    ["task", taskIds[0], STOCK, "Vou conferir a temperatura na chegada."],
+  ];
+  const sampleOrder = orders.filter((o) => o.status === "recebido").at(-5);
+  if (sampleOrder) COMMENTS.push(["purchase", sampleOrder.id, STOCK, "Duas caixas chegaram amassadas; fornecedor vai abater na próxima."], ["purchase", sampleOrder.id, OWNER, "Anotado. Cobrar o desconto no próximo pedido."]);
+  for (const [entity, id, by, body] of COMMENTS) {
+    await db.query("insert into comments (company_id, entity, entity_id, body, created_by, created_at) values ($1,$2,$3,$4,$5,$6)", [C, entity, id, body, by, ts(addDays(today, -1), "15:00")]);
+  }
+  const eventEntries = entries.filter((e) => String(e[3]).startsWith("Evento corporativo")).slice(0, 3);
+  for (const e of eventEntries) await db.query("insert into marks (company_id, entity, entity_id, note, created_by) values ($1,'entry',$2,$3,$4) on conflict do nothing", [C, e[0], "Cliente para fidelizar", OWNER]);
+  if (sampleOrder) await db.query("insert into marks (company_id, entity, entity_id, note, created_by) values ($1,'purchase',$2,$3,$4)", [C, sampleOrder.id, "Avaria na entrega", OWNER]);
+
+  /* ---------- catálogos de fornecedores (para a cotação mágica) ---------- */
+  const CATALOGS = [
+    ["bebidas", "Tabela de dezembro", ["Destilados", "Licores e vermutes", "Bebidas não alcoólicas", "Vinhos"], 1.0],
+    ["hortifruti", "Lista da semana (WhatsApp)", ["Hortifruti"], 1.0],
+    ["mercearia", "Catálogo atacado dezembro", ["Insumos de cozinha", "Insumos de bar", "Bebidas não alcoólicas", "Hortifruti"], 0.97],
+    ["carnes", "Tabela de carnes", ["Carnes, aves e peixes"], 1.02],
+  ];
+  let catalogCount = 0;
+  for (const [supKey, title, catsIn, bias] of CATALOGS) {
+    const s = sup[supKey];
+    const list = products.filter((p) => catsIn.includes(p.cat) && (p.sup === supKey || supKey === "mercearia") && !(supKey === "carnes" && p.sup === "peixaria"));
+    if (!list.length) continue;
+    const id = randomUUID();
+    await db.query(
+      "insert into supplier_catalogs (id, company_id, supplier_id, title, source, valid_until, item_count, created_by, created_at) values ($1,$2,$3,$4,'texto',$5,$6,$7,$8)",
+      [id, C, s.id, title, addDays(today, 20), list.length, MANAGER, ts(addDays(today, -2), "09:00")],
+    );
+    const rows = list.map((p) => {
+      const packQty = p.pu && p.factor > 1 ? p.factor : 1;
+      const price = round2(p.last * packQty * bias * between(0.94, 1.08));
+      const unit = ["kg", "L"].includes(p.unit) ? p.unit : "un";
+      return [randomUUID(), C, id, p.name, null, null, packQty > 1 ? `${p.pu === "cx" ? "Caixa" : "Pacote"} com ${packQty}` : p.unit, unit, packQty, price, round4(price / packQty)];
+    });
+    await bulk(db, "catalog_items", [["id", "uuid"], ["company_id", "uuid"], ["catalog_id", "uuid"], ["name", "text"], ["brand", "text"], ["code", "text"], ["pack", "text"], ["unit", "text"], ["pack_qty", "numeric"], ["price", "numeric"], ["unit_price", "numeric"]], rows);
+    catalogCount += rows.length;
+  }
+
   await db.query("update companies set purchase_seq = $2 where id = $1", [C, orderNo]);
   await db.query("insert into audit_logs (company_id, user_id, action, entity, entity_id, data) values ($1,$2,'create','company',$3,$4)", [C, OWNER, C, JSON.stringify({ demo: true })]);
 
@@ -928,6 +993,9 @@ export async function createDemo(db, today) {
       recorrencias: rules.length,
       inventarios: counts.length,
       lembretes: REMINDERS.length,
+      tarefas: TASKS.length,
+      comentarios: COMMENTS.length,
+      itensDeCatalogo: catalogCount,
     },
   };
 }

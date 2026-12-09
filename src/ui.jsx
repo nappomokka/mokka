@@ -327,7 +327,7 @@ export function SetupNotice() {
   const [status, setStatus] = useState(null);
   useEffect(() => {
     let active = true;
-    fetch("/api/status", { cache: "no-store" })
+    fetch("/api/auth?action=status", { cache: "no-store" })
       .then((r) => r.json())
       .then((data) => active && setStatus(data))
       .catch(() => {});
@@ -818,7 +818,7 @@ export function Section({ title, action, children, sx, noPadding }) {
   return (
     <Card sx={sx}>
       {(title || action) && (
-        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", px: { xs: 2.25, sm: 3 }, pt: { xs: 2.25, sm: 2.75 }, pb: noPadding ? 1.5 : 0, gap: 1 }}>
+        <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", px: { xs: 2.25, sm: 3 }, pt: { xs: 2.25, sm: 2.75 }, pb: noPadding ? 1.5 : 0, gap: 1 }}>
           <Typography variant="h3" component="h2">
             {title}
           </Typography>

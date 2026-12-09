@@ -10,6 +10,9 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <style>
+      /* Reserva o espaço da barra de rolagem: trocar de página não empurra o layout para os lados. */
+      html { scrollbar-gutter: stable; overflow-y: scroll; }
+      @supports (scrollbar-gutter: stable) { html { overflow-y: auto; } }
       /* Exportar em PDF: imprime só o conteúdo, sem menus. */
       @media print {
         .no-print, aside, header, .MuiBottomNavigation-root { display: none !important; }

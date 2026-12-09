@@ -20,6 +20,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 import { Link, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { NotesPanel } from "./Notes";
 import { api } from "./api";
 import { useSession } from "./App";
 import {
@@ -513,6 +514,7 @@ function SupplierDetail() {
         <Tab value="precos" label="Preços" />
         {finance && <Tab value="financeiro" label={`Pagamentos${pending.length ? ` (${pending.length})` : ""}`} />}
         <Tab value="documentos" label={`Documentos (${data.attachments.length})`} />
+        <Tab value="comentarios" label="Comentários" />
       </Tabs>
 
       {tab === "cadastro" && (
@@ -661,6 +663,7 @@ function SupplierDetail() {
           <Attachments entity="supplier" entityId={id} items={data.attachments} onChange={reload} canEdit={canEdit} />
         </Card>
       )}
+      {tab === "comentarios" && <NotesPanel entity="supplier" id={id} />}
     </>
   );
 }

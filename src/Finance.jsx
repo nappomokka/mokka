@@ -31,6 +31,8 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { useMemo, useState } from "react";
 import { Link, Route, Routes, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { NotesPanel, SpecialStar } from "./Notes";
+import { TaskButton } from "./Tasks";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "./api";
 import { useSession } from "./App";
@@ -190,6 +192,7 @@ function EntriesTab({ today, canEdit }) {
                       {r.description}
                       {r.installmentCount ? ` (${r.installmentNumber}/${r.installmentCount})` : ""}
                       {r.recurrenceId && <EventRepeatRounded fontSize="inherit" sx={{ ml: 0.75, verticalAlign: "-2px", color: "text.secondary" }} />}
+                      <SpecialStar show={r.special} />
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       {[r.supplierName, r.categoryName ?? (r.purchaseId ? "Compra de mercadoria" : null)].filter(Boolean).join(" · ")}
@@ -204,7 +207,7 @@ function EntriesTab({ today, canEdit }) {
             ]}
             mobile={(r) => (
               <MobileRow
-                title={`${r.description}${r.installmentCount ? ` (${r.installmentNumber}/${r.installmentCount})` : ""}`}
+                title={<>{`${r.description}${r.installmentCount ? ` (${r.installmentNumber}/${r.installmentCount})` : ""}`}<SpecialStar show={r.special} /></>}
                 subtitle={`${formatDate(r.dueDate)}${r.supplierName ? ` · ${r.supplierName}` : ""}`}
                 right={<Money value={r.kind === "receita" ? r.amount : -r.amount} strong color={r.kind === "receita" ? "success.main" : undefined} />}
                 chip={<StatusChip status={r.status} map={ENTRY_STATUS} />}
@@ -586,7 +589,9 @@ function EntryDetail() {
         title={`${e.description}${e.installmentCount ? ` (${e.installmentNumber}/${e.installmentCount})` : ""}`}
         subtitle={`${kindLabel(e.kind)} · ${[e.supplierName, e.categoryName].filter(Boolean).join(" · ") || "sem categoria"}`}
         actions={
-          canEdit &&
+          <>
+          <TaskButton entity="entry" entityId={id} label={e.description} category="financeiro" />
+          {canEdit &&
           e.status !== "cancelado" && (
             <>
               {open && (
@@ -598,7 +603,8 @@ function EntryDetail() {
                 Editar
               </Button>
             </>
-          )
+          )}
+          </>
         }
       />
       <Stack spacing={2}>
@@ -710,6 +716,8 @@ function EntryDetail() {
         <Section title="Documentos">
           <Attachments entity="entry" entityId={id} items={data.attachments} onChange={reload} canEdit={canEdit} />
         </Section>
+
+        <NotesPanel entity="entry" id={id} />
 
         <Section title="Histórico">
           <Stack spacing={1}>

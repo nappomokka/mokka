@@ -737,6 +737,7 @@ function ScanPage() {
   const [found, setFound] = useState(null);
   const [unknown, setUnknown] = useState(null);
   const [link, setLink] = useState({ productId: "", factor: "1" });
+  const [gtin, setGtin] = useState(null);
   const [useCamera, setUseCamera] = useState(true);
   const [last, setLast] = useState([]);
   const paused = Boolean(found || unknown || busy);
@@ -749,7 +750,13 @@ function ScanPage() {
     try {
       const r = await api(`/api/catalog?action=lookup&code=${encodeURIComponent(code)}`);
       if (r.product) setFound({ code, factor: r.factor, packLabel: r.packLabel, product: r.product, balances: r.balances });
-      else setUnknown(code);
+      else {
+        setUnknown(code);
+        setGtin({ loading: true });
+        api(`/api/catalog?action=gtin&code=${encodeURIComponent(code)}`)
+          .then((g) => setGtin(g))
+          .catch(() => setGtin(null));
+      }
     } catch (e) {
       toast({ message: e.message, severity: "error" });
     }
@@ -849,9 +856,25 @@ function ScanPage() {
           <Typography sx={{ mb: 2 }}>
             O código <strong>{unknown}</strong> ainda não pertence a nenhum produto.
           </Typography>
+          {gtin?.loading && (
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Procurando o produto nas bases de códigos de barras…
+            </Typography>
+          )}
+          {gtin?.found && gtin.source !== "cadastro" && (
+            <Alert severity="success" sx={{ mb: 2 }}>
+              Encontrado ({gtin.source}): <b>{gtin.name}</b>
+              {gtin.brand ? ` · ${gtin.brand}` : ""}
+            </Alert>
+          )}
           <Stack spacing={2}>
-            <Button variant="contained" component={Link} to={`/produtos/novo?codigo=${encodeURIComponent(unknown ?? "")}&voltar=/estoque/leitor`} sx={{ whiteSpace: "nowrap", justifyContent: "center", textAlign: "center" }}>
-              Cadastrar produto novo
+            <Button
+              variant="contained"
+              component={Link}
+              to={`/produtos/novo?${new URLSearchParams({ codigo: unknown ?? "", voltar: "/estoque/leitor", ...(gtin?.found && gtin.name ? { nome: gtin.name } : {}), ...(gtin?.brand ? { marca: gtin.brand } : {}) })}`}
+              sx={{ whiteSpace: "nowrap", justifyContent: "center", textAlign: "center" }}
+            >
+              {gtin?.found && gtin.name ? "Cadastrar com estes dados" : "Cadastrar produto novo"}
             </Button>
             <Divider>ou associar a um produto existente</Divider>
             <FieldGrid>

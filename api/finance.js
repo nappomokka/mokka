@@ -24,7 +24,9 @@ import { fileUrl, HttpError, json, notFoundAction, readJson, requireUuid, route 
 
 const ENTRY_SELECT = `
   select e.*, coalesce(pay.paid, 0) as paid, pay.last_paid_at, s.trade_name as supplier_name, c.name as category_name,
-         a.name as account_name, o.number as purchase_number
+         a.name as account_name, o.number as purchase_number,
+         exists (select 1 from marks mk where mk.company_id = e.company_id and mk.entity = 'entry' and mk.entity_id = e.id) as special,
+         (select count(*)::int from comments k where k.company_id = e.company_id and k.entity = 'entry' and k.entity_id = e.id and k.deleted_at is null) as comment_count
     from financial_entries e ${PAID_JOIN}
     left join suppliers s on s.id = e.supplier_id
     left join categories c on c.id = e.category_id
@@ -58,6 +60,8 @@ const toClient = (e, today) => ({
   purchaseNumber: e.purchase_number,
   canceledAt: e.canceled_at,
   lastPaidAt: e.last_paid_at,
+  special: Boolean(e.special),
+  commentCount: e.comment_count ?? 0,
   status: entryStatus({ canceledAt: e.canceled_at, amount: e.amount, paid: e.paid, dueDate: e.due_date, scheduled: e.scheduled }, today),
 });
 

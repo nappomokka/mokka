@@ -83,7 +83,7 @@ export async function getUser(request) {
     `select s.id as session_id, s.last_seen_at, u.id, u.name, u.email, u.email_verified, u.phone, u.theme,
             u.avatar_file_id, u.last_company_id
        from sessions s join users u on u.id = s.user_id
-      where s.token_hash = $1 and s.expires_at > now()`,
+      where s.token_hash = $1 and s.expires_at > now() and u.blocked_at is null`,
     [tokenHash],
   );
   if (!row) return null;

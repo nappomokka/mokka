@@ -90,9 +90,9 @@ function AgendaCard({ items }) {
       </Stack>
       <ButtonBase
         onClick={(e) => setAnchor(e.currentTarget)}
-        sx={{ mt: 2, width: "100%", justifyContent: "flex-start", gap: 1.5, border: 1, borderColor: "divider", borderRadius: 999, px: 1.25, py: 1.1, textAlign: "left" }}
+        sx={{ mt: 2, width: "100%", justifyContent: "flex-start", gap: 1.5, border: 1, borderColor: "divider", borderRadius: "17px", px: 1.25, py: 1.1, textAlign: "left" }}
       >
-        <Box sx={{ minWidth: 36, height: 36, px: 1, borderRadius: 999, bgcolor: "primary.main", color: "primary.contrastText", display: "grid", placeItems: "center", fontSize: 15, fontWeight: 600 }}>{count(type)}</Box>
+        <Box sx={{ minWidth: 36, height: 36, px: 1, borderRadius: "13px", bgcolor: "primary.main", color: "primary.contrastText", display: "grid", placeItems: "center", fontSize: 15, fontWeight: 600 }}>{count(type)}</Box>
         <Typography sx={{ flex: 1, fontSize: 17 }}>{type === "todos" ? "Pendências" : AGENDA_TYPES[type].label}</Typography>
         <ExpandMoreRounded sx={{ mr: 1 }} />
       </ButtonBase>
@@ -112,11 +112,11 @@ function AgendaCard({ items }) {
       </Menu>
       <Stack spacing={1.25} sx={{ mt: 2 }}>
         {list.length === 0 && (
-          <Box sx={{ borderRadius: "24px", bgcolor: "background.default", p: 3, textAlign: "center" }}>
+          <Box sx={{ borderRadius: "17px", bgcolor: "background.default", p: 3, textAlign: "center" }}>
             <Typography color="text.secondary">Nada pendente para {day === "hoje" ? "hoje" : "amanhã"}.</Typography>
           </Box>
         )}
-        {list.slice(0, 8).map((it, i) => {
+        {list.slice(0, 5).map((it, i) => {
           const t = AGENDA_TYPES[it.type];
           const pastel = PASTELS[i % PASTELS.length];
           return (
@@ -127,7 +127,7 @@ function AgendaCard({ items }) {
                 display: "block",
                 width: "100%",
                 textAlign: "left",
-                borderRadius: "24px",
+                borderRadius: "17px",
                 p: 2.25,
                 bgcolor: pastel.light,
                 "[class*='dark'] &": { bgcolor: pastel.dark },
@@ -147,9 +147,9 @@ function AgendaCard({ items }) {
             </ButtonBase>
           );
         })}
-        {list.length > 8 && (
+        {list.length > 5 && (
           <Button component={Link} to="/calendario" endIcon={<ChevronRightRounded />} sx={{ alignSelf: "flex-start" }}>
-            Ver mais {list.length - 8}
+            Ver mais {list.length - 5}
           </Button>
         )}
       </Stack>
@@ -221,7 +221,7 @@ function DonutCard({ byStatus }) {
 function ChartTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   return (
-    <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: "14px", px: 1.5, py: 1, boxShadow: "0 8px 24px rgba(15,30,40,.10)" }}>
+    <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: "10px", px: 1.5, py: 1, boxShadow: "0 8px 24px rgba(15,30,40,.10)" }}>
       {payload.map((p) => (
         <Stack key={p.dataKey} direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <Dot color={p.stroke} />
@@ -301,13 +301,46 @@ function StatusBarsCard({ byStatus }) {
                   {formatMoney(s.amount)}
                 </Typography>
               </Stack>
-              <Box sx={{ height: 30, borderRadius: 999, bgcolor: "rgba(17,26,28,.07)", overflow: "hidden" }}>
-                <Box sx={{ height: "100%", width: `${pct}%`, borderRadius: 999, background: stripes(b.color), transition: "width .4s" }} />
+              <Box sx={{ height: 30, borderRadius: "10px", bgcolor: "rgba(17,26,28,.07)", overflow: "hidden" }}>
+                <Box sx={{ height: "100%", width: `${pct}%`, borderRadius: "10px", background: stripes(b.color), transition: "width .4s" }} />
               </Box>
             </Box>
           );
         })}
       </Stack>
+    </Panel>
+  );
+}
+
+/* ---------- Tarefas abertas ---------- */
+
+function TasksCard() {
+  const { data } = useApi("/api/tasks?action=list&caixa=minhas&status=abertas");
+  const tasks = data?.tasks ?? [];
+  return (
+    <Panel title="Minhas tarefas" actions={<CircleButton label="Tarefas" to="/tarefas"><NorthEastRounded /></CircleButton>}>
+      {!data ? null : tasks.length === 0 ? (
+        <Typography color="text.secondary">Nenhuma tarefa aberta para você.</Typography>
+      ) : (
+        <Stack divider={<Box sx={{ borderTop: 1, borderColor: "divider" }} />}>
+          {tasks.slice(0, 5).map((t) => (
+            <ButtonBase key={t.id} component={Link} to={`/tarefas/${t.id}`} sx={{ display: "flex", justifyContent: "space-between", gap: 2, py: 1.25, textAlign: "left", color: "inherit", borderRadius: "8px" }}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 600 }}>{t.title}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  de {t.sentByMe ? "você" : t.createdName}
+                </Typography>
+              </Box>
+              {t.dueDate && (
+                <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: "nowrap" }} color={t.late ? "error" : "text.primary"}>
+                  {t.late ? "atrasada · " : ""}
+                  {formatDate(t.dueDate).slice(0, 5)}
+                </Typography>
+              )}
+            </ButtonBase>
+          ))}
+        </Stack>
+      )}
     </Panel>
   );
 }
@@ -320,7 +353,7 @@ function DeliveriesCard({ deliveries }) {
       <Stack spacing={1.25} sx={{ mt: 1 }}>
         {deliveries.length === 0 && <Typography color="text.secondary">Nenhuma entrega prevista para os próximos 7 dias.</Typography>}
         {deliveries.slice(0, 4).map((o) => (
-          <ButtonBase key={o.id} component={Link} to={`/compras/${o.id}`} sx={{ display: "block", textAlign: "left", border: 1, borderColor: "divider", borderRadius: "24px", p: 2.25, color: "inherit" }}>
+          <ButtonBase key={o.id} component={Link} to={`/compras/${o.id}`} sx={{ display: "block", textAlign: "left", border: 1, borderColor: "divider", borderRadius: "17px", p: 2.25, color: "inherit" }}>
             <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
               <Typography color="text.secondary" sx={{ fontSize: 14, flex: 1, whiteSpace: "nowrap" }}>
                 {o.late ? "Atrasada" : "Entrega"} ·{" "}
@@ -356,7 +389,7 @@ function StockAlertsCard({ stock }) {
       <Stack spacing={1.25} sx={{ mt: 1 }}>
         {items.length === 0 && <Typography color="text.secondary">Nada abaixo do mínimo nem perto de vencer.</Typography>}
         {items.slice(0, 5).map((it, i) => (
-          <Box key={it.key} sx={{ border: 1, borderColor: "divider", borderRadius: "24px", p: 2 }}>
+          <Box key={it.key} sx={{ border: 1, borderColor: "divider", borderRadius: "17px", p: 2 }}>
             <Stack direction="row" spacing={1.75}>
               <Avatar sx={{ width: 48, height: 48, bgcolor: AVATAR_COLORS[i % AVATAR_COLORS.length], color: "#1d2a2c", fontSize: 16, fontWeight: 600 }}>
                 {initials(it.name) || <Inventory2Rounded />}
@@ -411,7 +444,7 @@ export function Dashboard() {
         </Box>
         <ButtonBase
           onClick={openSearch}
-          sx={{ display: { xs: "none", md: "flex" }, width: { md: "100%", lg: 520 }, height: 70, borderRadius: 999, border: 1, borderColor: "rgba(17,26,28,.14)", justifyContent: "flex-start", gap: 1.5, px: 3, color: "text.secondary" }}
+          sx={{ display: { xs: "none", md: "flex" }, width: { md: "100%", lg: 520 }, height: 70, borderRadius: "24px", border: 1, borderColor: "rgba(17,26,28,.14)", justifyContent: "flex-start", gap: 1.5, px: 3, color: "text.secondary" }}
         >
           <SearchRounded sx={{ fontSize: 28, color: "text.primary" }} />
           <Typography noWrap sx={{ fontSize: 18 }}>Buscar fornecedor, produto, conta, pedido…</Typography>
@@ -471,30 +504,32 @@ export function Dashboard() {
               display: "grid",
               gap: 2,
               alignItems: "start",
-              gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))", lg: "minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.95fr)" },
+              // Três colunas independentes (cada uma empilha seus cartões): nada de buracos entre linhas.
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))", lg: "minmax(0, 0.85fr) minmax(0, 2fr) minmax(0, 0.95fr)" },
             }}
           >
-            <Box sx={{ gridRow: { lg: "span 2" }, gridColumn: { md: "1", lg: "1" } }}>
+            <Box sx={{ order: { md: 1, lg: 0 } }}>
               <AgendaCard items={data.agenda ?? []} />
             </Box>
-            {data.finance ? (
-              <>
-                <Box sx={{ gridColumn: { lg: "2" } }}>
-                  <DonutCard byStatus={data.byStatus} />
-                </Box>
-                <Box sx={{ gridColumn: { md: "1 / -1", lg: "3" } }}>
-                  <IncomeCard series={data.finance.series} />
-                </Box>
-                <Box sx={{ gridColumn: { md: "1 / -1", lg: "2 / span 2" } }}>
+            <Stack spacing={2} sx={{ gridColumn: { md: "1 / -1", lg: "auto" }, order: { md: 3, lg: 0 }, minWidth: 0 }}>
+              {data.finance ? (
+                <>
+                  <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, "& > *": { minWidth: 0 }, "& > * > .MuiCard-root": { height: "100%" } }}>
+                    <Box>
+                      <DonutCard byStatus={data.byStatus} />
+                    </Box>
+                    <Box>
+                      <IncomeCard series={data.finance.series} />
+                    </Box>
+                  </Box>
                   <StatusBarsCard byStatus={data.byStatus} />
-                </Box>
-              </>
-            ) : (
-              data.stock && (
-                <Box sx={{ gridColumn: { lg: "2 / span 2" } }}>
+                  <TasksCard />
+                </>
+              ) : (
+                data.stock && (
                   <Card sx={{ p: 3 }}>
                     <Typography variant="h2">Estoque</Typography>
-                    <Stack direction="row" spacing={4} sx={{ mt: 2 }}>
+                    <Stack direction="row" spacing={4} sx={{ mt: 2, flexWrap: "wrap", rowGap: 2 }}>
                       <Box>
                         <Typography color="text.secondary">Valor</Typography>
                         <Typography sx={{ fontSize: 26, fontWeight: 600, whiteSpace: "nowrap" }}>{formatMoney(data.stock.value)}</Typography>
@@ -509,10 +544,11 @@ export function Dashboard() {
                       </Box>
                     </Stack>
                   </Card>
-                </Box>
-              )
-            )}
-            <Stack spacing={2} sx={{ gridColumn: { md: "2", lg: "4" }, gridRow: { md: "1", lg: "1 / span 2" } }}>
+                )
+              )}
+              {!data.finance && <TasksCard />}
+            </Stack>
+            <Stack spacing={2} sx={{ order: { md: 2, lg: 0 }, minWidth: 0 }}>
               {data.deliveries && <DeliveriesCard deliveries={data.deliveries} />}
               {data.stock && <StockAlertsCard stock={data.stock} />}
             </Stack>

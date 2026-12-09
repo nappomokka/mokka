@@ -2,6 +2,9 @@
   "functions": {
     "api/companies.js": {
       "maxDuration": 60
+    },
+    "api/ai.js": {
+      "maxDuration": 300
     }
   },
   "rewrites": [
