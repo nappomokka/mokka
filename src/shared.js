@@ -87,7 +87,8 @@ export const isRole = (value) => ROLES.includes(value);
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-export const formatMoney = (value) => brl.format(Number(value ?? 0));
+// O sinal usa o "menos" tipográfico, que nunca fica sozinho no fim da linha.
+export const formatMoney = (value) => brl.format(Number(value ?? 0)).replace("-", "\u2212");
 
 export function formatDate(value, timeZone = "America/Sao_Paulo") {
   if (!value) return "";

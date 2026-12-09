@@ -321,23 +321,19 @@ function DeliveriesCard({ deliveries }) {
         {deliveries.length === 0 && <Typography color="text.secondary">Nenhuma entrega prevista para os próximos 7 dias.</Typography>}
         {deliveries.slice(0, 4).map((o) => (
           <ButtonBase key={o.id} component={Link} to={`/compras/${o.id}`} sx={{ display: "block", textAlign: "left", border: 1, borderColor: "divider", borderRadius: "24px", p: 2.25, color: "inherit" }}>
-            <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start" }}>
-              <Box sx={{ minWidth: 86 }}>
-                <Typography color="text.secondary" sx={{ fontSize: 14 }}>
-                  {o.late ? "Atrasada" : "Entrega"}
-                </Typography>
-                <Typography sx={{ fontWeight: 700, mt: 1, color: o.late ? "error.main" : undefined }}>{formatDate(o.expected_date).slice(0, 5)}</Typography>
-              </Box>
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography noWrap sx={{ fontSize: 16.5, fontWeight: 500 }}>
-                  {o.supplier}
-                </Typography>
-                <Typography color="text.secondary" sx={{ mt: 0.75, fontSize: 14.5 }}>
-                  Pedido #{o.number} · {o.statusLabel}
-                </Typography>
-              </Box>
+            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+              <Typography color="text.secondary" sx={{ fontSize: 14, flex: 1, whiteSpace: "nowrap" }}>
+                {o.late ? "Atrasada" : "Entrega"} ·{" "}
+                <Box component="b" sx={{ fontWeight: 700, color: o.late ? "error.main" : "text.primary" }}>
+                  {formatDate(o.expected_date).slice(0, 5)}
+                </Box>
+              </Typography>
               <NorthEastRounded fontSize="small" />
             </Stack>
+            <Typography sx={{ fontSize: 16.5, fontWeight: 500, mt: 0.75, lineHeight: 1.3 }}>{o.supplier}</Typography>
+            <Typography color="text.secondary" sx={{ mt: 0.5, fontSize: 14.5 }}>
+              <Box component="span" sx={{ whiteSpace: "nowrap" }}>Pedido #{o.number}</Box> · <Box component="span" sx={{ whiteSpace: "nowrap" }}>{o.statusLabel}</Box>
+            </Typography>
           </ButtonBase>
         ))}
       </Stack>
@@ -441,10 +437,10 @@ export function Dashboard() {
       ) : (
         <Stack spacing={2}>
           {data.finance && (
-            <Box sx={{ display: "grid", gap: { xs: 1.25, sm: 2 }, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))", lg: "repeat(6, minmax(0, 1fr))" } }}>
+            <Box sx={{ display: "grid", gap: { xs: 1.25, sm: 2 }, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(3, minmax(0, 1fr))", xl: "repeat(6, minmax(0, 1fr))" } }}>
               {[
                 ["Receita bruta", formatMoney(data.finance.receitaBruta), null],
-                ["Resultado", formatMoney(data.finance.resultado), `margem ${formatPercent(data.finance.margem)}${data.finance.resultTo && data.finance.resultTo < data.to ? ` · até ${isoToBr(data.finance.resultTo).slice(0, 5)}` : ""}`, data.finance.resultado < 0 ? "error.main" : "success.main"],
+                ["Resultado", formatMoney(data.finance.resultado), `margem ${formatPercent(data.finance.margem)}${data.finance.resultTo && data.finance.resultTo < data.to ? ` · até\u00a0${isoToBr(data.finance.resultTo).slice(0, 5)}` : ""}`, data.finance.resultado < 0 ? "error.main" : "success.main"],
                 ["Saldo em contas", formatMoney(data.finance.saldo), "hoje"],
                 ["A pagar", formatMoney(data.finance.aPagar), data.finance.atrasado > 0 ? `${formatMoney(data.finance.atrasado)} atrasado` : "nada atrasado", data.finance.atrasado > 0 ? "error.main" : undefined],
                 ["CMV", formatMoney(data.finance.cmv), data.finance.receitaLiquida > 0 ? `${formatPercent(data.finance.cmv / data.finance.receitaLiquida)} da receita` : null],
@@ -454,7 +450,7 @@ export function Dashboard() {
                   <Typography color="text.secondary" sx={{ fontSize: 15 }}>
                     {label}
                   </Typography>
-                  <Typography sx={{ fontSize: "clamp(15px, 12.5cqi, 26px)", fontWeight: 600, mt: 0.75, letterSpacing: "-0.02em", color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</Typography>
+                  <Typography sx={{ fontSize: "clamp(14px, 13cqi, 28px)", fontWeight: 600, mt: 0.75, letterSpacing: "-0.02em", color, whiteSpace: "nowrap" }}>{value}</Typography>
                   {hint && (
                     <Typography color={color === "error.main" && label === "A pagar" ? "error.main" : "text.secondary"} sx={{ fontSize: 13, mt: 0.25 }}>
                       {hint}
@@ -501,7 +497,7 @@ export function Dashboard() {
                     <Stack direction="row" spacing={4} sx={{ mt: 2 }}>
                       <Box>
                         <Typography color="text.secondary">Valor</Typography>
-                        <Typography sx={{ fontSize: 26, fontWeight: 600 }}>{formatMoney(data.stock.value)}</Typography>
+                        <Typography sx={{ fontSize: 26, fontWeight: 600, whiteSpace: "nowrap" }}>{formatMoney(data.stock.value)}</Typography>
                       </Box>
                       <Box>
                         <Typography color="text.secondary">Sem estoque</Typography>

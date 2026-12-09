@@ -53,7 +53,7 @@ export const theme = createTheme({
   components: {
     MuiCssBaseline: {
       styleOverrides: {
-        body: { fontFeatureSettings: '"tnum" 1', WebkitFontSmoothing: "antialiased" },
+        body: { fontFeatureSettings: '"tnum" 1', WebkitFontSmoothing: "antialiased", overflowWrap: "normal", wordBreak: "normal", hyphens: "manual" },
       },
     },
     MuiButton: {

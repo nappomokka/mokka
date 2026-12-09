@@ -342,7 +342,7 @@ export function SetupNotice() {
         ? "O banco de dados não está conectado. Na Vercel: Storage → Create Database → Neon → conecte ao projeto e faça Redeploy."
         : "Não foi possível falar com o banco de dados. Confira a integração do Neon na Vercel e faça Redeploy."}
       {status.detail && (
-        <Box component="code" sx={{ display: "block", mt: 1, fontSize: 12, opacity: 0.8, wordBreak: "break-word" }}>
+        <Box component="code" sx={{ display: "block", mt: 1, fontSize: 12, opacity: 0.8, overflowX: "auto", whiteSpace: "pre" }}>
           {status.detail}
         </Box>
       )}
@@ -495,12 +495,12 @@ export function StatusChip({ status, map }) {
 /** Indicador do painel. */
 export function Stat({ label, value, hint, tone, onClick, icon }) {
   const content = (
-    <Box sx={{ p: { xs: 2, sm: 2.75 }, height: "100%" }}>
+    <Box sx={{ p: { xs: 2, sm: 2.75 }, height: "100%", containerType: "inline-size" }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", color: "text.secondary" }}>
         {icon}
         <Typography sx={{ fontSize: { xs: 14, sm: 15 } }}>{label}</Typography>
       </Stack>
-      <Typography sx={{ fontSize: { xs: 20, sm: 24, xl: 27 }, fontWeight: 600, mt: 1, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.02em", wordBreak: "break-word", color: tone ? `${tone}.main` : "text.primary" }}>
+      <Typography sx={{ fontSize: "clamp(14px, 13cqi, 28px)", fontWeight: 600, mt: 1, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.02em", whiteSpace: "nowrap", color: tone ? `${tone}.main` : "text.primary" }}>
         {value}
       </Typography>
       {hint && (
@@ -514,7 +514,7 @@ export function Stat({ label, value, hint, tone, onClick, icon }) {
 }
 
 export function StatGrid({ children, min = 200 }) {
-  return <Box sx={{ display: "grid", gap: { xs: 1.25, sm: 2 }, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: `repeat(auto-fill, minmax(${min}px, 1fr))` } }}>{children}</Box>;
+  return <Box sx={{ display: "grid", gap: { xs: 1.25, sm: 2 }, gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: `repeat(auto-fit, minmax(${min}px, 1fr))` } }}>{children}</Box>;
 }
 
 /**
@@ -840,7 +840,7 @@ export function InfoGrid({ items }) {
             <Typography variant="caption" color="text.secondary" component="div">
               {i.label}
             </Typography>
-            <Typography sx={{ fontWeight: 600, wordBreak: "break-word" }}>{i.value === null || i.value === "" ? "—" : i.value}</Typography>
+            <Typography sx={{ fontWeight: 600, minWidth: 0 }}>{i.value === null || i.value === "" ? "—" : i.value}</Typography>
           </Box>
         ))}
     </Box>
