@@ -277,7 +277,7 @@ function Rail({ items, pathname }) {
       aria-label="Menu principal"
       className="no-print"
       spacing={1.25}
-      sx={{ display: { xs: "none", md: "flex" }, position: "sticky", top: 112, alignSelf: "flex-start", width: RAIL, flexShrink: 0, alignItems: "center", pt: 0.5 }}
+      sx={{ display: { xs: "none", md: "flex" }, position: "sticky", top: 112, mt: 2, alignSelf: "flex-start", width: RAIL, flexShrink: 0, alignItems: "center", pt: 0.5 }}
     >
       {items.map((item) => {
         const active = isActive(pathname, item.href);
@@ -323,6 +323,11 @@ function AppShell({ children }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const role = me.role;
+
+  // Ao trocar de página, começa do topo (sem herdar a rolagem da página anterior).
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   const savedTheme = me.user.theme;
   useEffect(() => {
