@@ -240,15 +240,16 @@ export function ThemeToggle() {
         api("/api/profile?action=theme", { body: { theme: value } }).catch(() => {});
       }}
       aria-label="Tema"
+      sx={{ "& .MuiToggleButton-root": { px: 1, minWidth: 0, whiteSpace: "nowrap" } }}
     >
       <ToggleButton value="light" aria-label="Claro">
-        <LightModeRounded fontSize="small" sx={{ mr: 0.75 }} /> Claro
+        <LightModeRounded fontSize="small" sx={{ mr: 0.75, display: { xs: "none", sm: "inline-block" } }} /> Claro
       </ToggleButton>
       <ToggleButton value="dark" aria-label="Escuro">
-        <DarkModeRounded fontSize="small" sx={{ mr: 0.75 }} /> Escuro
+        <DarkModeRounded fontSize="small" sx={{ mr: 0.75, display: { xs: "none", sm: "inline-block" } }} /> Escuro
       </ToggleButton>
       <ToggleButton value="system" aria-label="Sistema">
-        <SettingsBrightnessRounded fontSize="small" sx={{ mr: 0.75 }} /> Auto
+        <SettingsBrightnessRounded fontSize="small" sx={{ mr: 0.75, display: { xs: "none", sm: "inline-block" } }} /> Auto
       </ToggleButton>
     </ToggleButtonGroup>
   );

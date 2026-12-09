@@ -9,6 +9,10 @@ import LocalShippingOutlined from "@mui/icons-material/LocalShippingOutlined";
 import LogoutRounded from "@mui/icons-material/LogoutRounded";
 import MenuRounded from "@mui/icons-material/MenuRounded";
 import CheckRounded from "@mui/icons-material/CheckRounded";
+import CloseRounded from "@mui/icons-material/CloseRounded";
+import AddBoxOutlined from "@mui/icons-material/AddBoxOutlined";
+import IosShareRounded from "@mui/icons-material/IosShareRounded";
+import MoreVertRounded from "@mui/icons-material/MoreVertRounded";
 import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
 import NotificationsNoneRounded from "@mui/icons-material/NotificationsNoneRounded";
 import PersonAddOutlined from "@mui/icons-material/PersonAddOutlined";
@@ -436,6 +440,8 @@ function AppShell({ children }) {
         </Paper>
       </Box>
 
+      <InstallBanner />
+
       <Drawer
         anchor="bottom"
         open={moreOpen}
@@ -584,6 +590,124 @@ function NotificationsButton() {
   );
 }
 
+/* ---------- Banner de instalação do app (PWA) ---------- */
+
+const INSTALL_KEY = "mokka-banner-instalar";
+
+function installEnv() {
+  const ua = navigator.userAgent;
+  const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const android = /android/i.test(ua);
+  const standalone = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+  return { ios, android, standalone, mobile: ios || android };
+}
+
+function InstallStep({ icon, children }) {
+  return (
+    <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+      <Box sx={{ width: 34, height: 34, flexShrink: 0, borderRadius: "11px", bgcolor: "action.hover", display: "grid", placeItems: "center", color: "text.primary" }}>{icon}</Box>
+      <Typography sx={{ fontSize: 14.5 }}>{children}</Typography>
+    </Stack>
+  );
+}
+
+/** Ensina a instalar o Mokka na tela inicial do celular. Some quando fechado ou depois de instalado. */
+function InstallBanner() {
+  const env = useMemo(installEnv, []);
+  const [prompt, setPrompt] = useState(() => window.__installPrompt ?? null);
+  const [closed, setClosed] = useState(() => {
+    try {
+      return localStorage.getItem(INSTALL_KEY) === "fechado";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    const ready = () => setPrompt(window.__installPrompt ?? null);
+    const installed = () => setClosed(true);
+    window.addEventListener("mokka-install-ready", ready);
+    window.addEventListener("appinstalled", installed);
+    return () => {
+      window.removeEventListener("mokka-install-ready", ready);
+      window.removeEventListener("appinstalled", installed);
+    };
+  }, []);
+  const close = () => {
+    setClosed(true);
+    try {
+      localStorage.setItem(INSTALL_KEY, "fechado");
+    } catch {
+      /* navegador sem armazenamento: fecha só nesta visita */
+    }
+  };
+  if (closed || env.standalone || !(env.mobile || prompt)) return null;
+
+  const install = async () => {
+    prompt.prompt();
+    const choice = await prompt.userChoice.catch(() => null);
+    window.__installPrompt = null;
+    setPrompt(null);
+    if (choice?.outcome === "accepted") close();
+  };
+
+  return (
+    <Paper
+      role="region"
+      aria-label="Instalar o app"
+      className="no-print"
+      sx={{
+        position: "fixed",
+        zIndex: (t) => t.zIndex.appBar + 1,
+        left: { xs: 12, md: "auto" },
+        right: { xs: 12, md: 24 },
+        bottom: { xs: "calc(100px + env(safe-area-inset-bottom))", md: 24 },
+        width: { md: 380 },
+        p: 2.5,
+        borderRadius: "20px",
+        border: 1,
+        borderColor: "divider",
+        boxShadow: "0 16px 40px rgba(15,30,40,.18)",
+      }}
+    >
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start" }}>
+        <Box component="img" src="/icon-192.png" alt="" sx={{ width: 48, height: 48, borderRadius: "12px", flexShrink: 0 }} />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography sx={{ fontWeight: 600, fontSize: 16.5 }}>Instale o Mokka no celular</Typography>
+          <Typography color="text.secondary" sx={{ fontSize: 14, mt: 0.25 }}>
+            Abre direto da tela inicial, em tela cheia, como um app.
+          </Typography>
+        </Box>
+        <IconButton aria-label="Fechar" onClick={close} size="small" sx={{ mt: -0.5, mr: -0.5 }}>
+          <CloseRounded />
+        </IconButton>
+      </Stack>
+      {prompt ? (
+        <Button variant="contained" fullWidth onClick={install} sx={{ mt: 2 }}>
+          Instalar app
+        </Button>
+      ) : env.ios ? (
+        <Stack spacing={1.5} sx={{ mt: 2 }}>
+          <InstallStep icon={<IosShareRounded fontSize="small" />}>
+            1. No Safari, toque em <b>Compartilhar</b>
+          </InstallStep>
+          <InstallStep icon={<AddBoxOutlined fontSize="small" />}>
+            2. Toque em <b>Adicionar à Tela de Início</b>
+          </InstallStep>
+        </Stack>
+      ) : (
+        <Stack spacing={1.5} sx={{ mt: 2 }}>
+          <InstallStep icon={<MoreVertRounded fontSize="small" />}>
+            1. No Chrome, toque no menu <b>⋮</b>
+          </InstallStep>
+          <InstallStep icon={<AddBoxOutlined fontSize="small" />}>
+            2. Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>
+          </InstallStep>
+        </Stack>
+      )}
+    </Paper>
+  );
+}
+
 function UserMenu() {
   const { me, refresh } = useSession();
   const navigate = useNavigate();
@@ -610,7 +734,7 @@ function UserMenu() {
         onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
         transformOrigin={{ vertical: "top", horizontal: "right" }}
-        slotProps={{ paper: { sx: { width: 300 } } }}
+        slotProps={{ paper: { sx: { width: { xs: 300, sm: 360 }, maxWidth: "calc(100vw - 24px)" } } }}
       >
         <Box sx={{ px: 2, py: 1.5 }}>
           <Typography noWrap sx={{ fontWeight: 650 }}>

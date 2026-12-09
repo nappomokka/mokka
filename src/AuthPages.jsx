@@ -1,5 +1,4 @@
 // Telas de acesso: entrar, criar conta, confirmar e-mail, senha e convite.
-import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
 import GroupAddRounded from "@mui/icons-material/GroupAddRounded";
 import MarkEmailReadRounded from "@mui/icons-material/MarkEmailReadRounded";
 import VisibilityOffRounded from "@mui/icons-material/VisibilityOffRounded";
@@ -22,56 +21,42 @@ import { signOut, useSession } from "./App";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "./shared";
 import { Loading, SetupNotice } from "./ui";
 
-const APP_NAME = "Gestão";
+/** Logo Mokka (máscara do SVG: azul no tema claro, creme no escuro). height em px ou objeto responsivo. */
+export function BrandMark({ height = 28 }) {
+  return (
+    <Box
+      role="img"
+      aria-label="Mokka"
+      sx={{
+        height,
+        aspectRatio: "1047 / 190",
+        maxWidth: "100%",
+        bgcolor: "primary.main",
+        maskImage: "url(/logo.svg)",
+        WebkitMaskImage: "url(/logo.svg)",
+        maskSize: "contain",
+        WebkitMaskSize: "contain",
+        maskRepeat: "no-repeat",
+        WebkitMaskRepeat: "no-repeat",
+        maskPosition: "center",
+        WebkitMaskPosition: "center",
+      }}
+    />
+  );
+}
 
 /** Só aceita caminhos internos como destino depois do login. */
 const safeNext = (value, fallback = "/inicio") => (value && value.startsWith("/") && !value.startsWith("//") ? value : fallback);
 
-export function BrandMark({ size = 36 }) {
-  return (
-    <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
-      <Box component="img" src="/favicon.svg" alt="" sx={{ width: size, height: size, borderRadius: `${size / 4}px` }} />
-      <Typography sx={{ fontWeight: 700, fontSize: size / 2 }}>{APP_NAME}</Typography>
-    </Stack>
-  );
-}
-
-const POINTS = [
-  "Fornecedores, compras e contas a pagar conectados",
-  "Estoque com leitura de código de barras pelo celular",
-  "DRE gerencial e fluxo de caixa sem planilhas",
-];
-
 function AuthLayout({ children }) {
   return (
-    <Box sx={{ minHeight: "100dvh", display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 5fr) minmax(0, 6fr)" } }}>
-      <Box sx={{ display: { xs: "none", md: "flex" }, flexDirection: "column", justifyContent: "space-between", p: 6, bgcolor: "primary.main", color: "primary.contrastText" }}>
-        <Typography sx={{ fontWeight: 700, fontSize: 20 }}>{APP_NAME}</Typography>
-        <Box>
-          <Typography sx={{ fontSize: { md: 34, lg: 42 }, fontWeight: 700, lineHeight: 1.15, letterSpacing: "-0.02em" }}>
-            Controle sua empresa e descubra quanto você realmente lucra.
-          </Typography>
-          <Stack spacing={1.5} sx={{ mt: 4 }}>
-            {POINTS.map((p) => (
-              <Stack key={p} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                <CheckCircleRounded fontSize="small" />
-                <Typography>{p}</Typography>
-              </Stack>
-            ))}
-          </Stack>
+    <Box sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column", px: { xs: 2.5, sm: 6 }, py: { xs: 4, sm: 6 } }}>
+      <Box sx={{ my: "auto", width: "100%", maxWidth: 440, mx: "auto" }}>
+        <Box sx={{ display: "flex", justifyContent: "center", mb: { xs: 5, sm: 6 } }}>
+          <BrandMark height={{ xs: 44, sm: 56 }} />
         </Box>
-        <Typography variant="body2" sx={{ opacity: 0.8 }}>
-          Feito para bares, restaurantes e pequenos negócios.
-        </Typography>
-      </Box>
-      <Box sx={{ display: "flex", flexDirection: "column", px: { xs: 2.5, sm: 6 }, py: { xs: 4, sm: 6 } }}>
-        <Box sx={{ display: { md: "none" }, mb: 5 }}>
-          <BrandMark />
-        </Box>
-        <Box sx={{ my: "auto", width: "100%", maxWidth: 440, mx: "auto" }}>
-          <SetupNotice />
-          {children}
-        </Box>
+        <SetupNotice />
+        {children}
       </Box>
     </Box>
   );
@@ -155,7 +140,6 @@ function SignIn() {
 
   return (
     <form onSubmit={onSubmit} noValidate>
-      <Header title="Entrar" subtitle="Acesse a gestão da sua empresa." />
       <Stack spacing={2}>
         {params.get("senha") === "redefinida" && <Alert severity="success">Senha redefinida. Entre com a nova senha.</Alert>}
         {error && <Alert severity="error">{error}</Alert>}
