@@ -4,6 +4,8 @@ import LightModeRounded from "@mui/icons-material/LightModeRounded";
 import LockRounded from "@mui/icons-material/LockRounded";
 import AttachFileRounded from "@mui/icons-material/AttachFileRounded";
 import CalendarTodayRounded from "@mui/icons-material/CalendarTodayRounded";
+import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
+import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import PhotoCameraRounded from "@mui/icons-material/PhotoCameraRounded";
 import SettingsBrightnessRounded from "@mui/icons-material/SettingsBrightnessRounded";
@@ -25,6 +27,7 @@ import Divider from "@mui/material/Divider";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
+import Popover from "@mui/material/Popover";
 import Snackbar from "@mui/material/Snackbar";
 import Stack from "@mui/material/Stack";
 import Table from "@mui/material/Table";
@@ -41,7 +44,7 @@ import Typography from "@mui/material/Typography";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "./api";
-import { addDays, brToIso, formatDate, formatMoney, isoToBr, maskDate, maskMoney, monthEnd, monthStart, toCsv } from "./shared";
+import { addDays, brToIso, formatDate, formatMoney, isoToBr, maskDate, maskMoney, monthEnd, monthStart, toCsv, todayISO } from "./shared";
 
 /* ---------- Avisos rápidos ---------- */
 
@@ -399,38 +402,141 @@ export function categoryOptions(options, kind, { includeInactive = false } = {})
 
 /* ---------- Campos ---------- */
 
-/** Data sempre em dd/mm/aaaa (nunca o campo nativo). value/onChange usam aaaa-mm-dd. */
+const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
+
+/** Calendário do mês (semana começa no domingo). value/onPick usam aaaa-mm-dd. */
+function CalendarPicker({ value, onPick }) {
+  const today = todayISO();
+  const [ym, setYm] = useState((value || today).slice(0, 7));
+  const [y, m] = ym.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const total = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const cells = [...Array(first).fill(null), ...Array.from({ length: total }, (_, i) => i + 1)];
+  const iso = (d) => `${ym}-${String(d).padStart(2, "0")}`;
+  const shift = (n) => setYm(new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7));
+  return (
+    <Box sx={{ p: 2, width: 312 }}>
+      <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
+        <IconButton size="small" aria-label="Mês anterior" onClick={() => shift(-1)}>
+          <ChevronLeftRounded />
+        </IconButton>
+        <Typography sx={{ flex: 1, textAlign: "center", fontWeight: 600, whiteSpace: "nowrap" }}>
+          {MONTH_NAMES[m - 1]} de {y}
+        </Typography>
+        <IconButton size="small" aria-label="Próximo mês" onClick={() => shift(1)}>
+          <ChevronRightRounded />
+        </IconButton>
+      </Stack>
+      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 0.25, textAlign: "center" }}>
+        {WEEKDAYS.map((w, i) => (
+          <Typography key={i} color="text.secondary" sx={{ fontSize: 12.5, fontWeight: 600, py: 0.5 }}>
+            {w}
+          </Typography>
+        ))}
+        {cells.map((d, i) =>
+          d === null ? (
+            <Box key={`e${i}`} />
+          ) : (
+            <ButtonBase
+              key={d}
+              onClick={() => onPick(iso(d))}
+              aria-label={isoToBr(iso(d))}
+              sx={{
+                justifySelf: "center",
+                width: 38,
+                height: 38,
+                borderRadius: "50%",
+                fontSize: 14.5,
+                fontFamily: "inherit",
+                color: "text.primary",
+                border: 1,
+                borderColor: iso(d) === today ? "primary.main" : "transparent",
+                ...(iso(d) === value
+                  ? { bgcolor: "primary.main", color: "primary.contrastText", fontWeight: 600 }
+                  : { "&:hover": { bgcolor: "action.hover" } }),
+              }}
+            >
+              {d}
+            </ButtonBase>
+          )
+        )}
+      </Box>
+      <Stack direction="row" sx={{ justifyContent: "space-between", mt: 1.5 }}>
+        <Button size="small" onClick={() => onPick("")}>
+          Limpar
+        </Button>
+        <Button size="small" onClick={() => onPick(today)}>
+          Hoje
+        </Button>
+      </Stack>
+    </Box>
+  );
+}
+
+/** Data sempre em dd/mm/aaaa (nunca o campo nativo), com calendário ao clicar no ícone. value/onChange usam aaaa-mm-dd. */
 export function DateField({ value, onChange, label, error, helperText, required, disabled, size, sx }) {
   const [text, setText] = useState(isoToBr(value));
   const [touched, setTouched] = useState(false);
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
   useEffect(() => {
     setText((t) => (brToIso(t) === value ? t : isoToBr(value)));
   }, [value]);
   const invalid = touched && text.length > 0 && !brToIso(text);
   return (
-    <TextField
-      label={label}
-      value={text}
-      required={required}
-      disabled={disabled}
-      size={size}
-      sx={sx}
-      placeholder="dd/mm/aaaa"
-      onChange={(e) => {
-        const t = maskDate(e.target.value);
-        setText(t);
-        const iso = brToIso(t);
-        if (iso) onChange(iso);
-        else if (!t) onChange("");
-      }}
-      onBlur={() => setTouched(true)}
-      error={Boolean(error) || invalid}
-      helperText={error || (invalid ? "Data inválida" : helperText)}
-      slotProps={{
-        htmlInput: { inputMode: "numeric", maxLength: 10 },
-        input: { endAdornment: <InputAdornment position="end"><CalendarTodayRounded fontSize="small" sx={{ color: "text.disabled" }} /></InputAdornment> },
-      }}
-    />
+    <>
+      <TextField
+        ref={rootRef}
+        label={label}
+        value={text}
+        required={required}
+        disabled={disabled}
+        size={size}
+        sx={sx}
+        placeholder="dd/mm/aaaa"
+        onChange={(e) => {
+          const t = maskDate(e.target.value);
+          setText(t);
+          const iso = brToIso(t);
+          if (iso) onChange(iso);
+          else if (!t) onChange("");
+        }}
+        onBlur={() => setTouched(true)}
+        error={Boolean(error) || invalid}
+        helperText={error || (invalid ? "Data inválida" : helperText)}
+        slotProps={{
+          htmlInput: { inputMode: "numeric", maxLength: 10 },
+          input: {
+            endAdornment: (
+              <InputAdornment position="end">
+                <IconButton edge="end" size="small" disabled={disabled} aria-label="Abrir calendário" onClick={() => setOpen(true)} sx={{ mr: -0.5 }}>
+                  <CalendarTodayRounded fontSize="small" />
+                </IconButton>
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
+      <Popover
+        open={open}
+        anchorEl={rootRef.current}
+        onClose={() => setOpen(false)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        transformOrigin={{ vertical: "top", horizontal: "left" }}
+        slotProps={{ paper: { sx: { mt: 0.75 } } }}
+      >
+        <CalendarPicker
+          value={brToIso(text) || ""}
+          onPick={(iso) => {
+            setText(isoToBr(iso));
+            setTouched(false);
+            onChange(iso);
+            setOpen(false);
+          }}
+        />
+      </Popover>
+    </>
   );
 }
 
