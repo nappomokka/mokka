@@ -49,13 +49,15 @@ import ListItemText from "@mui/material/ListItemText";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
+import Popper from "@mui/material/Popper";
+import CircularProgress from "@mui/material/CircularProgress";
 import Popover from "@mui/material/Popover";
 import Stack from "@mui/material/Stack";
 import { ThemeProvider, useColorScheme } from "@mui/material/styles";
 import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api } from "./api";
 import { AuthRoutes } from "./AuthPages";
@@ -237,7 +239,6 @@ const ICONS = {
   configuracoes: <SettingsOutlined />,
 };
 const BOTTOM_PREFERENCE = ["inicio", "financeiro", "estoque", "calendario", "produtos", "compras", "fornecedores"];
-const TOP_PREFERENCE = ["inicio", "financeiro", "estoque", "relatorios", "compras", "calendario"];
 const RAIL = 76;
 const isActive = (pathname, href) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -277,28 +278,6 @@ function Wordmark() {
     <ButtonBase component={Link} to="/inicio" aria-label={`${me.company.tradeName}, início`} sx={{ borderRadius: "24%", flexShrink: 0 }}>
       <BrandSquare src={me.company.logoUrl} alt={me.company.tradeName} size={{ xs: 40, sm: 48, md: 67 }} />
     </ButtonBase>
-  );
-}
-
-function TopPills({ items, pathname }) {
-  return (
-    <Stack direction="row" component="nav" aria-label="Atalhos" spacing={1.5} sx={{ display: { xs: "none", lg: "flex" } }}>
-      {items.map((item) => {
-        const active = isActive(pathname, item.href);
-        return (
-          <Button
-            key={item.key}
-            component={Link}
-            to={item.href}
-            aria-current={active ? "page" : undefined}
-            variant={active ? "contained" : "outlined"}
-            sx={{ minHeight: 48, px: 3, fontSize: 15.5, ...(active ? {} : { bgcolor: "transparent", borderColor: "rgba(17,26,28,.14)" }) }}
-          >
-            {item.short ?? item.label}
-          </Button>
-        );
-      })}
-    </Stack>
   );
 }
 
@@ -353,6 +332,7 @@ function AppShell({ children }) {
   const { setMode } = useColorScheme();
   const [moreOpen, setMoreOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchInput = useRef(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const role = me.role;
 
@@ -370,7 +350,9 @@ function AppShell({ children }) {
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSearchOpen(true);
+        // No computador, vai para a barra de busca do topo; no celular, abre a busca em tela.
+        if (searchInput.current && searchInput.current.offsetParent !== null) searchInput.current.focus();
+        else setSearchOpen(true);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -378,7 +360,6 @@ function AppShell({ children }) {
   }, []);
 
   const items = NAV_ITEMS.filter((i) => !i.module || can(role, i.module) || (i.key === "relatorios" && can(role, "estoque")));
-  const topItems = TOP_PREFERENCE.filter((k) => items.some((i) => i.key === k)).slice(0, 4).map((k) => items.find((i) => i.key === k));
   const bottomKeys = BOTTOM_PREFERENCE.filter((k) => items.some((i) => i.key === k)).slice(0, 4);
   const bottomItems = bottomKeys.map((k) => items.find((i) => i.key === k));
   const bottomValue = bottomItems.find((i) => isActive(pathname, i.href))?.key ?? "mais";
@@ -392,16 +373,16 @@ function AppShell({ children }) {
         sx={{ position: "sticky", top: 0, zIndex: (t) => t.zIndex.appBar, bgcolor: "background.default", pt: "env(safe-area-inset-top)" }}
       >
         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", height: { xs: 68, md: 96 }, px: { xs: 2, sm: 3, md: 4 } }}>
-          <Box sx={{ flex: 1, minWidth: 0, display: "flex" }}>
+          <Box sx={{ flex: 1, minWidth: { xs: 0, md: RAIL }, display: "flex" }}>
             {/* No computador, o logo fica centralizado na mesma coluna do menu lateral. */}
             <Box sx={{ display: "flex", justifyContent: "center", width: { md: RAIL }, flexShrink: 0 }}>
               <Wordmark />
             </Box>
           </Box>
-          <TopPills items={topItems} pathname={pathname} />
-          <Stack direction="row" spacing={1.5} sx={{ flex: { xs: "0 0 auto", md: 1 }, justifyContent: "flex-end", alignItems: "center" }}>
-            <Tooltip title="Buscar (Ctrl K)">
-              <IconButton aria-label="Buscar" onClick={() => setSearchOpen(true)} sx={{ ...roundIcon, width: { xs: 36, md: 50 }, height: { xs: 36, md: 50 } }}>
+          <HeaderSearch role={role} inputRef={searchInput} />
+          <Stack direction="row" spacing={1.5} sx={{ flex: { xs: "0 0 auto", md: "1 0 auto" }, justifyContent: "flex-end", alignItems: "center" }}>
+            <Tooltip title="Buscar">
+              <IconButton aria-label="Buscar" onClick={() => setSearchOpen(true)} sx={{ ...roundIcon, width: 36, height: 36, display: { md: "none" } }}>
                 <SearchRounded />
               </IconButton>
             </Tooltip>
@@ -828,39 +809,142 @@ function UserMenu() {
 
 const normalize = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-function SearchDialog({ open, onClose, role }) {
-  const [query, setQuery] = useState("");
-  const [remote, setRemote] = useState([]);
-  const navigate = useNavigate();
+/** Resultados da busca: cadastros e lançamentos (servidor) + páginas do sistema. */
+function useSearchResults(query, role) {
+  const [remote, setRemote] = useState({ q: "", list: [] });
+  const [loading, setLoading] = useState(false);
   const destinations = useMemo(() => {
-    const list = NAV_ITEMS.filter((i) => !i.module || can(role, i.module)).map((i) => ({ label: i.label, href: i.href, hint: i.description }));
-    if (can(role, "empresa")) list.push({ label: "Dados da empresa", href: "/configuracoes", hint: "Configurações" });
-    if (can(role, "usuarios")) list.push({ label: "Usuários e convites", href: "/configuracoes/usuarios", hint: "Configurações" });
-    list.push({ label: "Categorias", href: "/configuracoes/categorias", hint: "Configurações" });
-    if (can(role, "estoque", "write")) list.push({ label: "Leitor de código", href: "/estoque/leitor", hint: "Estoque" });
-    if (can(role, "financeiro")) list.push({ label: "Fluxo de caixa", href: "/financeiro?aba=fluxo", hint: "Financeiro" });
-    list.push({ label: "Meu perfil", href: "/perfil", hint: "Foto, senha, tema e sessões" });
+    const list = NAV_ITEMS.filter((i) => !i.module || can(role, i.module)).map((i) => ({ label: i.label, href: i.href, hint: i.description, kind: "Página" }));
+    if (can(role, "empresa")) list.push({ label: "Dados da empresa", href: "/configuracoes", hint: "Configurações", kind: "Página" });
+    if (can(role, "usuarios")) list.push({ label: "Usuários e convites", href: "/configuracoes/usuarios", hint: "Configurações", kind: "Página" });
+    list.push({ label: "Categorias", href: "/configuracoes/categorias", hint: "Configurações", kind: "Página" });
+    if (can(role, "empresa", "write")) list.push({ label: "Aparência", href: "/configuracoes/aparencia", hint: "Logo e cores", kind: "Página" });
+    if (can(role, "estoque", "write")) list.push({ label: "Leitor de código", href: "/estoque/leitor", hint: "Estoque", kind: "Página" });
+    if (can(role, "financeiro")) list.push({ label: "Fluxo de caixa", href: "/financeiro?aba=fluxo", hint: "Financeiro", kind: "Página" });
+    list.push({ label: "Meu perfil", href: "/perfil", hint: "Foto, senha, tema e sessões", kind: "Página" });
     return list;
   }, [role]);
+  const q = query.trim();
   useEffect(() => {
-    const q = query.trim();
     if (q.length < 2) {
-      setRemote([]);
+      setRemote({ q: "", list: [] });
+      setLoading(false);
       return;
     }
     let active = true;
+    setLoading(true);
     const t = setTimeout(() => {
       api(`/api/catalog?action=search&q=${encodeURIComponent(q)}`)
-        .then((d) => active && setRemote(d.results.map((r) => ({ label: r.title, href: r.href, hint: [r.type, r.hint].filter(Boolean).join(" · ") }))))
-        .catch(() => {});
-    }, 250);
+        .then((d) => active && setRemote({ q, list: d.results.map((r) => ({ label: r.title, href: r.href, hint: r.hint, kind: r.type })) }))
+        .catch(() => {})
+        .finally(() => active && setLoading(false));
+    }, 200);
     return () => {
       active = false;
       clearTimeout(t);
     };
-  }, [query]);
-  const pages = destinations.filter((d) => normalize(`${d.label} ${d.hint}`).includes(normalize(query.trim())));
-  const results = [...remote, ...pages];
+  }, [q]);
+  const pages = q ? destinations.filter((d) => normalize(`${d.label} ${d.hint}`).includes(normalize(q))).slice(0, 6) : [];
+  return { results: [...(remote.q === q ? remote.list : []), ...pages], loading, empty: q.length > 0 };
+}
+
+/** Barra de busca do topo (computador e tablet): mostra os resultados enquanto digita. */
+function HeaderSearch({ role, inputRef }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const anchor = useRef(null);
+  const navigate = useNavigate();
+  const { results, loading, empty } = useSearchResults(query, role);
+  useEffect(() => setActive(0), [query]);
+  const go = (href) => {
+    setOpen(false);
+    setQuery("");
+    inputRef.current?.blur();
+    navigate(href);
+  };
+  const show = open && empty;
+  return (
+    <Box ref={anchor} sx={{ display: { xs: "none", md: "block" }, flex: "1 1 520px", maxWidth: 680, minWidth: 0, position: "relative" }}>
+      <TextField
+        inputRef={inputRef}
+        fullWidth
+        value={query}
+        placeholder="Buscar fornecedor, produto, conta, pedido ou página"
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setActive((i) => Math.min(i + 1, results.length - 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((i) => Math.max(i - 1, 0));
+          } else if (e.key === "Enter" && results[active]) {
+            e.preventDefault();
+            go(results[active].href);
+          } else if (e.key === "Escape") {
+            setOpen(false);
+            e.currentTarget.blur();
+          }
+        }}
+        slotProps={{
+          htmlInput: { "aria-label": "Buscar", role: "combobox", "aria-expanded": show, "aria-controls": "busca-topo", autoComplete: "off" },
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchRounded />
+              </InputAdornment>
+            ),
+            endAdornment: loading ? (
+              <InputAdornment position="end">
+                <CircularProgress size={18} />
+              </InputAdornment>
+            ) : null,
+            sx: { height: 50, borderRadius: "25px", bgcolor: "background.paper", pl: 2 },
+          },
+        }}
+      />
+      <Popper open={show} anchorEl={anchor.current} placement="bottom-start" sx={{ zIndex: (t) => t.zIndex.modal, width: anchor.current?.offsetWidth }}>
+        <Paper id="busca-topo" role="listbox" sx={{ mt: 1, borderRadius: "17px", overflow: "hidden", boxShadow: "0 16px 40px rgba(15,30,40,.16)", border: 1, borderColor: "divider" }}>
+          <List dense sx={{ maxHeight: 440, overflow: "auto", py: 1 }}>
+            {results.map((r, i) => (
+              <ListItemButton
+                key={r.href + r.label}
+                selected={i === active}
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => go(r.href)}
+                role="option"
+                aria-selected={i === active}
+                sx={{ mx: 1, borderRadius: "12px", gap: 1.5 }}
+              >
+                <ListItemText primary={r.label} secondary={r.hint} slotProps={{ primary: { noWrap: true, sx: { fontWeight: 500 } }, secondary: { noWrap: true } }} />
+                <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+                  {r.kind}
+                </Typography>
+              </ListItemButton>
+            ))}
+            {results.length === 0 && (
+              <Typography color="text.secondary" sx={{ px: 3, py: 2 }}>
+                {loading ? "Buscando…" : "Nenhum resultado."}
+              </Typography>
+            )}
+          </List>
+        </Paper>
+      </Popper>
+    </Box>
+  );
+}
+
+function SearchDialog({ open, onClose, role }) {
+  const [query, setQuery] = useState("");
+  const navigate = useNavigate();
+  const { results } = useSearchResults(query, role);
   const go = (href) => {
     onClose();
     setQuery("");
@@ -881,12 +965,12 @@ function SearchDialog({ open, onClose, role }) {
       <List sx={{ pt: 0, maxHeight: 420, overflow: "auto" }}>
         {results.map((r) => (
           <ListItemButton key={r.href + r.label} onClick={() => go(r.href)} sx={{ mx: 1 }}>
-            <ListItemText primary={r.label} secondary={r.hint} />
+            <ListItemText primary={r.label} secondary={[r.kind, r.hint].filter(Boolean).join(" · ")} />
           </ListItemButton>
         ))}
         {results.length === 0 && (
           <Typography color="text.secondary" sx={{ p: 3, textAlign: "center" }}>
-            Nenhum resultado.
+            {query.trim() ? "Nenhum resultado." : "Digite para buscar."}
           </Typography>
         )}
       </List>

@@ -10,7 +10,6 @@ import NorthEastRounded from "@mui/icons-material/NorthEastRounded";
 import NotificationsActiveRounded from "@mui/icons-material/NotificationsActiveRounded";
 import PaymentsRounded from "@mui/icons-material/PaymentsRounded";
 import SavingsRounded from "@mui/icons-material/SavingsRounded";
-import SearchRounded from "@mui/icons-material/SearchRounded";
 import TuneRounded from "@mui/icons-material/TuneRounded";
 import Alert from "@mui/material/Alert";
 import Avatar from "@mui/material/Avatar";
@@ -401,7 +400,6 @@ export function Dashboard() {
   const period = periodPreset(preset, me.today);
   const { data, error } = useApi(`/api/reports?action=dashboard&de=${period.from}&ate=${period.to}`);
   const finance = can(role, "painel_financeiro");
-  const openSearch = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
 
   return (
     <>
@@ -418,13 +416,6 @@ export function Dashboard() {
             </Typography>
           </Stack>
         )}
-        <ButtonBase
-          onClick={openSearch}
-          sx={{ display: { xs: "none", md: "flex" }, order: { md: -1, lg: 0 }, flexShrink: 0, width: { md: "100%", lg: 440 }, height: 60, ml: { lg: "auto" }, borderRadius: "21px", border: 1, borderColor: "rgba(17,26,28,.14)", justifyContent: "flex-start", gap: 1.5, px: 3, color: "text.secondary" }}
-        >
-          <SearchRounded sx={{ fontSize: 26, color: "text.primary" }} />
-          <Typography noWrap sx={{ fontSize: 17 }}>Buscar fornecedor, produto, conta, pedido…</Typography>
-        </ButtonBase>
       </Stack>
 
       {error && <Alert severity="error">{error.message}</Alert>}
