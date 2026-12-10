@@ -288,7 +288,7 @@ function Rail({ items, pathname }) {
       aria-label="Menu principal"
       className="no-print"
       spacing={1.5}
-      sx={{ display: { xs: "none", md: "flex" }, position: "sticky", top: 112, mt: 2, alignSelf: "flex-start", width: RAIL, flexShrink: 0, alignItems: "center", pt: 0.5 }}
+      sx={{ display: { xs: "none", md: "flex" }, position: "sticky", top: 109, mt: "1px", alignSelf: "flex-start", width: RAIL, flexShrink: 0, alignItems: "center" }}
     >
       {items.map((item) => {
         const active = isActive(pathname, item.href);
@@ -372,7 +372,7 @@ function AppShell({ children }) {
         className="no-print"
         sx={{ position: "sticky", top: 0, zIndex: (t) => t.zIndex.appBar, bgcolor: "background.default", pt: "env(safe-area-inset-top)" }}
       >
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", height: { xs: 68, md: 96 }, px: { xs: 2, sm: 3, md: 4 } }}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", height: { xs: 68, md: 108 }, px: { xs: 2, sm: 3, md: 4 } }}>
           <Box sx={{ flex: { xs: 1, md: "0 0 auto" }, minWidth: { xs: 0, md: RAIL }, display: "flex" }}>
             {/* No computador, o logo fica centralizado na mesma coluna do menu lateral. */}
             <Box sx={{ display: "flex", justifyContent: "center", width: { md: RAIL }, flexShrink: 0 }}>
@@ -410,7 +410,7 @@ function AppShell({ children }) {
 
       <Box sx={{ display: "flex", gap: { md: 2, lg: 3 }, px: { xs: 2, sm: 3, md: 4 }, pb: { xs: "calc(110px + env(safe-area-inset-bottom))", md: 6 } }}>
         <Rail items={items} pathname={pathname} />
-        <Box component="main" className="app-content" sx={{ flex: 1, minWidth: 0, pt: { xs: 1, md: 1.5 } }}>
+        <Box component="main" className="app-content" sx={{ flex: 1, minWidth: 0, pt: { xs: 1, md: 0 } }}>
           {children}
         </Box>
       </Box>

@@ -403,7 +403,7 @@ export function Dashboard() {
 
   return (
     <>
-      <Stack direction={{ xs: "column", lg: "row" }} sx={{ mb: 2.5, gap: 2, justifyContent: "space-between", alignItems: { lg: "center" } }}>
+      <Stack direction={{ xs: "column", lg: "row" }} sx={{ mt: { md: "5px" }, mb: 2.5, gap: 2, justifyContent: "space-between", alignItems: { lg: "center" } }}>
         {finance && (
           <Stack direction="row" spacing={1.5} sx={{ overflowX: "auto", pb: 0.5, minWidth: 0 }}>
             {PERIODS.map(([k, label]) => (

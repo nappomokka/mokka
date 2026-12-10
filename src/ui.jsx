@@ -80,9 +80,10 @@ export function PageHeader({ title, subtitle, actions }) {
   // Título em cima e subtítulo embaixo: o título fica sempre na mesma altura, com ou sem subtítulo ou botões.
   return (
     <Box sx={{ mb: { xs: 2.5, md: 3.5 } }}>
-      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ alignItems: { xs: "stretch", md: "flex-end" }, justifyContent: "space-between" }}>
+      <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ alignItems: { xs: "stretch", md: "flex-start" }, justifyContent: "space-between" }}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="h1" component="h1">
+          {/* Altura fixa no computador: o centro do título fica na linha do primeiro botão do menu lateral. */}
+          <Typography variant="h1" component="h1" sx={{ minHeight: { md: 56 }, display: { md: "flex" }, alignItems: "center" }}>
             {title}
           </Typography>
           {subtitle && (
@@ -91,7 +92,8 @@ export function PageHeader({ title, subtitle, actions }) {
             </Typography>
           )}
         </Box>
-        {actions && <Stack direction="row" sx={{ flexShrink: 0, flexWrap: "wrap", gap: 1.5 }}>{actions}</Stack>}
+        {/* Botões na mesma linha do título (e do primeiro item do menu lateral). */}
+        {actions && <Stack direction="row" sx={{ flexShrink: 0, flexWrap: "wrap", gap: 1.5, minHeight: { md: 56 }, alignItems: "center" }}>{actions}</Stack>}
       </Stack>
     </Box>
   );
