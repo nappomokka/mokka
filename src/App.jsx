@@ -373,14 +373,15 @@ function AppShell({ children }) {
         sx={{ position: "sticky", top: 0, zIndex: (t) => t.zIndex.appBar, bgcolor: "background.default", pt: "env(safe-area-inset-top)" }}
       >
         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", height: { xs: 68, md: 96 }, px: { xs: 2, sm: 3, md: 4 } }}>
-          <Box sx={{ flex: 1, minWidth: { xs: 0, md: RAIL }, display: "flex" }}>
+          <Box sx={{ flex: { xs: 1, md: "0 0 auto" }, minWidth: { xs: 0, md: RAIL }, display: "flex" }}>
             {/* No computador, o logo fica centralizado na mesma coluna do menu lateral. */}
             <Box sx={{ display: "flex", justifyContent: "center", width: { md: RAIL }, flexShrink: 0 }}>
               <Wordmark />
             </Box>
           </Box>
-          <HeaderSearch role={role} inputRef={searchInput} />
-          <Stack direction="row" spacing={1.5} sx={{ flex: { xs: "0 0 auto", md: "1 0 auto" }, justifyContent: "flex-end", alignItems: "center" }}>
+          <Stack direction="row" spacing={1.5} sx={{ flex: { xs: "0 0 auto", md: "1 1 auto" }, minWidth: 0, justifyContent: "flex-end", alignItems: "center" }}>
+            {/* Busca encostada nos botões, com o mesmo espaço entre eles. */}
+            <HeaderSearch role={role} inputRef={searchInput} />
             <Tooltip title="Buscar">
               <IconButton aria-label="Buscar" onClick={() => setSearchOpen(true)} sx={{ ...roundIcon, width: 36, height: 36, display: { md: "none" } }}>
                 <SearchRounded />
@@ -865,7 +866,7 @@ function HeaderSearch({ role, inputRef }) {
   };
   const show = open && empty;
   return (
-    <Box ref={anchor} sx={{ display: { xs: "none", md: "block" }, flex: "1 1 520px", maxWidth: 680, minWidth: 0, position: "relative" }}>
+    <Box ref={anchor} sx={{ display: { xs: "none", md: "block" }, flex: "1 1 auto", maxWidth: 640, minWidth: 0, position: "relative" }}>
       <TextField
         inputRef={inputRef}
         fullWidth
