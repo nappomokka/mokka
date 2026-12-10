@@ -49,7 +49,7 @@ export class DbNotConfigured extends Error {
 }
 
 // Versão do esquema. Ao mudar o SQL abaixo, some 1 e escreva a alteração em MIGRATIONS.
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 const SCHEMA = `
 create table if not exists users (
@@ -656,6 +656,11 @@ create index if not exists catalog_items_catalog_idx on catalog_items (catalog_i
 alter table purchase_orders add column if not exists nfe_key text;
 create unique index if not exists purchase_orders_nfe_uq on purchase_orders (company_id, nfe_key) where nfe_key is not null;
 alter table users add column if not exists blocked_at timestamptz;
+`,
+  // Cotação mágica: catálogo sem fornecedor cadastrado (nome lido pela IA).
+  5: `
+alter table supplier_catalogs alter column supplier_id drop not null;
+alter table supplier_catalogs add column if not exists supplier_name text;
 `,
 };
 

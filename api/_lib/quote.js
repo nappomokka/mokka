@@ -1,6 +1,6 @@
 // Cotação mágica: lê catálogos de fornecedores com a IA e compara com a lista de compras.
 import { round2, round4 } from "../../src/shared.js";
-import { claude, toolInput } from "./claude.js";
+import { claudeTool } from "./claude.js";
 import { HttpError } from "./http.js";
 
 /* ---------- Leitura do catálogo ---------- */
@@ -11,6 +11,7 @@ const EXTRACT_TOOL = {
   input_schema: {
     type: "object",
     properties: {
+      fornecedor: { type: ["string", "null"], description: "Nome da empresa/fornecedor que emitiu a tabela (nome fantasia), como aparece no documento" },
       validade: { type: ["string", "null"], description: "Data de validade da tabela no formato aaaa-mm-dd, se aparecer" },
       itens: {
         type: "array",
@@ -64,24 +65,23 @@ export async function extractCatalog(source, supplierName) {
   const content = [];
   if (source.pdf) content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: source.pdf.toString("base64") } });
   if (source.image) content.push({ type: "image", source: { type: "base64", media_type: source.image.mimeType, data: source.image.data.toString("base64") } });
-  if (source.text) content.push({ type: "text", text: `Conteúdo do catálogo:\n\n${source.text.slice(0, 350_000)}` });
+  if (source.text) content.push({ type: "text", text: `Conteúdo do catálogo${source.fileName ? ` (arquivo "${source.fileName}")` : ""}:\n\n${source.text.slice(0, 350_000)}` });
   content.push({
     type: "text",
-    text: `Este é o catálogo / tabela de preços do fornecedor "${supplierName}". Extraia TODOS os produtos com preço, sem pular nenhum, e chame registrar_itens uma vez.
+    text: `${supplierName ? `Este é o catálogo / tabela de preços do fornecedor "${supplierName}".` : `Este é o catálogo / tabela de preços de um fornecedor${source.fileName ? ` (arquivo "${source.fileName}")` : ""}. Identifique o nome do fornecedor pelo documento.`} Extraia TODOS os produtos com preço, sem pular nenhum, e chame registrar_itens uma vez.
 Regras: preço é o valor da embalagem como vendida (se houver preço por unidade e por caixa, use o da caixa e informe a quantidade). Ignore promoções vencidas e itens sem preço. Não invente produtos.`,
   });
-  const result = await claude({
+  const out = await claudeTool({
     system: "Você extrai listas de preços de fornecedores de bares e restaurantes no Brasil com precisão. Valores em reais.",
     messages: [{ role: "user", content }],
-    tools: [EXTRACT_TOOL],
-    toolChoice: { type: "tool", name: EXTRACT_TOOL.name },
+    tool: EXTRACT_TOOL,
     maxTokens: 32000,
   });
-  const out = toolInput(result, EXTRACT_TOOL.name);
   const items = (Array.isArray(out.itens) ? out.itens : []).map(normalizeItem).filter((x) => x.name && x.price > 0).slice(0, 3000);
   if (!items.length) throw new HttpError(422, "Não encontrei produtos com preço neste catálogo. Confira se o arquivo tem a tabela de preços.");
   const validUntil = typeof out.validade === "string" && /^\d{4}-\d{2}-\d{2}$/.test(out.validade) ? out.validade : null;
-  return { items, validUntil };
+  const supplier = typeof out.fornecedor === "string" && out.fornecedor.trim() ? out.fornecedor.trim().slice(0, 120) : null;
+  return { items, validUntil, supplier };
 }
 
 /* ---------- Comparação com a lista de compras ---------- */
@@ -174,7 +174,7 @@ export async function compareList(list, offers) {
       preco_por_unidade_base: o.unitPrice,
     })),
   }));
-  const result = await claude({
+  const out = await claudeTool({
     system: "Você é comprador experiente de bares e restaurantes. Compara ofertas pelo preço por unidade base, só entre produtos realmente equivalentes. Responda em português do Brasil.",
     messages: [
       {
@@ -182,11 +182,9 @@ export async function compareList(list, offers) {
         content: `Lista de compras com os candidatos encontrados nos catálogos e nas últimas compras:\n${JSON.stringify(payload)}\n\nPara cada item, escolha o candidato mais barato por unidade base que seja o mesmo produto (atenção a tamanho, tipo e marca quando importar). Calcule quantas embalagens pedir para a quantidade pedida. Chame resultado_cotacao uma vez com todos os itens.`,
       },
     ],
-    tools: [RESULT_TOOL],
-    toolChoice: { type: "tool", name: RESULT_TOOL.name },
-    maxTokens: 8000,
+    tool: RESULT_TOOL,
+    maxTokens: 16000,
   });
-  const out = toolInput(result, RESULT_TOOL.name);
   const byIndex = new Map((out.itens ?? []).map((x) => [Number(x.indice), x]));
   const rows = perItem.map(({ index, item }) => {
     const r = byIndex.get(index);

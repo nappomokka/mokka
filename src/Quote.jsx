@@ -65,108 +65,173 @@ export function parseLine(line) {
   return { key: newKey(), text: s, qty: "", unit: "un" };
 }
 
+const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v ?? ""));
+
 /* ---------- Catálogos ---------- */
+
+const FILE_STATUS = { espera: "Na fila", lendo: "Lendo…", ok: "Lido", erro: "Erro" };
+
+/** Monta o envio de um arquivo: planilha e texto viram texto no navegador; PDF e foto vão como arquivo. */
+async function catalogForm(file) {
+  if (file.size > 4 * 1024 * 1024) throw new Error("Arquivo grande demais (até 4 MB). Divida o PDF ou mande fotos das páginas.");
+  const name = file.name.toLowerCase();
+  const form = new FormData();
+  form.set("title", file.name);
+  if (name.endsWith(".xlsx")) form.set("text", await xlsxToText(file));
+  else if (name.endsWith(".csv") || name.endsWith(".txt")) form.set("text", await file.text());
+  else if (name.endsWith(".xls")) throw new Error("Planilha .xls antiga: salve como .xlsx ou PDF e envie de novo.");
+  else form.set("file", file);
+  return form;
+}
 
 function CatalogDialog({ onClose, onDone }) {
   const options = useOptions();
-  const toast = useToast();
   const [supplierId, setSupplierId] = useState("");
   const [validUntil, setValidUntil] = useState("");
   const [tab, setTab] = useState("arquivo");
-  const [file, setFile] = useState(null);
+  const [files, setFiles] = useState([]);
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [error, setError] = useState(null);
   const suppliers = (options?.suppliers ?? []).filter((s) => s.status !== "bloqueado");
+  const patch = (key, data) => setFiles((list) => list.map((f) => (f.key === key ? { ...f, ...data } : f)));
+
+  function addFiles(list) {
+    const next = [...list].map((file) => ({ key: newKey(), file, status: "espera", message: "" }));
+    setFiles((cur) => [...cur.filter((f) => f.status !== "ok"), ...next].slice(0, 12));
+    setFinished(false);
+  }
+
+  async function send(form) {
+    if (supplierId) form.set("supplierId", supplierId);
+    if (validUntil) form.set("validUntil", validUntil);
+    return api("/api/ai?action=catalog-upload", { form });
+  }
 
   async function submit() {
     setError(null);
-    if (!supplierId) return setError("Escolha o fornecedor.");
-    const form = new FormData();
-    form.set("supplierId", supplierId);
-    if (validUntil) form.set("validUntil", validUntil);
-    try {
-      if (tab === "texto") {
-        if (!text.trim()) return setError("Cole a lista de preços.");
+    if (tab === "texto") {
+      if (!text.trim()) return setError("Cole a lista de preços.");
+      setPending(true);
+      try {
+        const form = new FormData();
         form.set("text", text);
-      } else {
-        if (!file) return setError("Escolha o arquivo do catálogo.");
-        if (file.size > 4 * 1024 * 1024) return setError("Arquivo grande demais (até 4 MB). Divida o PDF ou mande fotos das páginas.");
-        const name = file.name.toLowerCase();
-        if (name.endsWith(".xlsx")) {
-          form.set("text", await xlsxToText(file));
-          form.set("title", file.name);
-        } else if (name.endsWith(".csv") || name.endsWith(".txt")) {
-          form.set("text", await file.text());
-          form.set("title", file.name);
-        } else if (name.endsWith(".xls")) {
-          return setError("Planilha .xls antiga: salve como .xlsx ou PDF e envie de novo.");
-        } else {
-          form.set("file", file);
-        }
+        const res = await send(form);
+        setFiles([{ key: newKey(), file: { name: "Texto colado" }, status: "ok", message: res.message }]);
+        setText("");
+        setFinished(true);
+        onDone();
+      } catch (e) {
+        setError(e.message);
       }
-    } catch (e) {
-      return setError(e.message);
+      setPending(false);
+      return;
     }
+    const queue = files.filter((f) => f.status === "espera" || f.status === "erro");
+    if (!queue.length) return setError("Escolha um ou mais arquivos de catálogo.");
     setPending(true);
-    try {
-      const res = await api("/api/ai?action=catalog-upload", { form });
-      toast({ message: res.message });
-      onDone();
-      onClose();
-    } catch (e) {
-      setError(e.message);
+    let read = 0;
+    // Um arquivo por vez: cada leitura da IA leva de alguns segundos a 2 minutos.
+    for (const f of queue) {
+      patch(f.key, { status: "lendo", message: "" });
+      try {
+        const res = await send(await catalogForm(f.file));
+        patch(f.key, { status: "ok", message: res.message + (res.linked ? "" : " Fornecedor sem cadastro.") });
+        read += 1;
+      } catch (e) {
+        patch(f.key, { status: "erro", message: e.message });
+      }
     }
     setPending(false);
+    setFinished(true);
+    if (read) onDone();
   }
+
+  const waiting = files.filter((f) => f.status === "espera" || f.status === "erro").length;
 
   return (
     <Dialog open onClose={pending ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>Adicionar catálogo</DialogTitle>
+      <DialogTitle>Adicionar catálogos</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
-          <TextField select label="Fornecedor" required value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+          <Tabs value={tab} onChange={(_, v) => setTab(v)}>
+            <Tab value="arquivo" label="Arquivos" disabled={pending} />
+            <Tab value="texto" label="Colar texto" disabled={pending} />
+          </Tabs>
+          {tab === "arquivo" ? (
+            <Box component="label" sx={{ display: "block", border: 2, borderStyle: "dashed", borderColor: "divider", borderRadius: "14px", p: 3, textAlign: "center", cursor: pending ? "default" : "pointer" }}>
+              <input
+                hidden
+                multiple
+                disabled={pending}
+                type="file"
+                accept=".pdf,.xlsx,.csv,.txt,image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  addFiles(e.target.files ?? []);
+                  e.target.value = "";
+                }}
+              />
+              <DescriptionOutlined sx={{ fontSize: 36, color: "text.secondary" }} />
+              <Typography sx={{ fontWeight: 600, mt: 1 }}>{files.length ? "Adicionar mais arquivos" : "Escolher um ou vários catálogos"}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                PDF, XLSX, CSV, TXT, JPG ou PNG, até 4 MB cada. A IA identifica o fornecedor em cada um.
+              </Typography>
+            </Box>
+          ) : (
+            <TextField multiline minRows={8} value={text} disabled={pending} onChange={(e) => setText(e.target.value)} placeholder={"Cole aqui a lista que o fornecedor mandou no WhatsApp ou e-mail.\nEx.: Picanha resfriada kg 69,90\nLimão taiti cx 20 kg 98,00"} />
+          )}
+          {files.length > 0 && (
+            <Stack spacing={1}>
+              {files.map((f) => (
+                <Stack key={f.key} direction="row" spacing={1.5} sx={{ alignItems: "flex-start", border: 1, borderColor: "divider", borderRadius: "12px", px: 1.5, py: 1 }}>
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Typography noWrap sx={{ fontWeight: 600, fontSize: 14.5 }}>
+                      {f.file.name}
+                    </Typography>
+                    {f.message && (
+                      <Typography variant="body2" color={f.status === "erro" ? "error" : "text.secondary"}>
+                        {f.message}
+                      </Typography>
+                    )}
+                    {f.status === "lendo" && <LinearProgress sx={{ mt: 1 }} />}
+                  </Box>
+                  <Chip size="small" label={FILE_STATUS[f.status]} color={f.status === "ok" ? "success" : f.status === "erro" ? "error" : "default"} />
+                  {!pending && f.status !== "ok" && (
+                    <IconButton size="small" aria-label={`Tirar ${f.file.name}`} onClick={() => setFiles((list) => list.filter((x) => x.key !== f.key))}>
+                      <CloseRounded fontSize="small" />
+                    </IconButton>
+                  )}
+                </Stack>
+              ))}
+            </Stack>
+          )}
+          <TextField select label="Fornecedor (opcional)" value={supplierId} disabled={pending} onChange={(e) => setSupplierId(e.target.value)} helperText="Escolha só se todos os arquivos forem do mesmo fornecedor." slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
+            <MenuItem value="">Identificar pelo catálogo</MenuItem>
             {suppliers.map((s) => (
               <MenuItem key={s.id} value={s.id}>
                 {s.name}
               </MenuItem>
             ))}
           </TextField>
-          <Tabs value={tab} onChange={(_, v) => setTab(v)}>
-            <Tab value="arquivo" label="Arquivo" />
-            <Tab value="texto" label="Colar texto" />
-          </Tabs>
-          {tab === "arquivo" ? (
-            <Box component="label" sx={{ display: "block", border: 2, borderStyle: "dashed", borderColor: "divider", borderRadius: "14px", p: 3, textAlign: "center", cursor: "pointer" }}>
-              <input hidden type="file" accept=".pdf,.xlsx,.csv,.txt,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-              <DescriptionOutlined sx={{ fontSize: 36, color: "text.secondary" }} />
-              <Typography sx={{ fontWeight: 600, mt: 1 }}>{file ? file.name : "Escolher PDF, planilha ou foto"}</Typography>
-              <Typography variant="body2" color="text.secondary">
-                PDF, XLSX, CSV, JPG ou PNG, até 4 MB.
-              </Typography>
-            </Box>
-          ) : (
-            <TextField multiline minRows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Cole aqui a lista que o fornecedor mandou no WhatsApp ou e-mail.\nEx.: Picanha resfriada kg 69,90\nLimão taiti cx 20 kg 98,00"} />
-          )}
-          <DateField label="Válido até (opcional)" value={validUntil} onChange={setValidUntil} helperText="Depois dessa data o catálogo deixa de entrar na comparação." />
+          <DateField label="Válido até (opcional)" value={validUntil} onChange={setValidUntil} disabled={pending} helperText="Depois dessa data o catálogo deixa de entrar na comparação." />
           {pending && (
-            <Box>
-              <LinearProgress />
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                A IA está lendo o catálogo e separando produtos e preços. Pode levar até 2 minutos em catálogos grandes.
-              </Typography>
-            </Box>
+            <Typography variant="body2" color="text.secondary">
+              A IA está lendo os catálogos, um de cada vez. Cada um pode levar até 2 minutos.
+            </Typography>
           )}
           {error && <Alert severity="error">{error}</Alert>}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose} disabled={pending}>
-          Cancelar
+          {finished ? "Fechar" : "Cancelar"}
         </Button>
-        <Button variant="contained" startIcon={<AutoAwesomeRounded />} disabled={pending} onClick={submit}>
-          {pending ? "Lendo…" : "Ler catálogo"}
-        </Button>
+        {!(finished && (tab === "texto" || !waiting)) && (
+          <Button variant="contained" startIcon={<AutoAwesomeRounded />} disabled={pending} onClick={submit}>
+            {pending ? "Lendo…" : tab === "arquivo" && waiting > 1 ? `Ler ${waiting} catálogos` : "Ler catálogo"}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );
@@ -214,8 +279,18 @@ function Catalogs({ data, reload, canEdit }) {
   const [view, setView] = useState(null);
   const [remove, setRemove] = useState(null);
   const [showOld, setShowOld] = useState(false);
+  const [clearAll, setClearAll] = useState(false);
   const list = data.catalogs.filter((c) => showOld || c.current);
   const old = data.catalogs.filter((c) => !c.current).length;
+  async function doClearAll() {
+    try {
+      const res = await api("/api/ai?action=catalog-delete-all", { body: {} });
+      toast({ message: res.message });
+      reload();
+    } catch (e) {
+      toast({ message: e.message, severity: "error" });
+    }
+  }
   async function doRemove(c) {
     try {
       const res = await api("/api/ai?action=catalog-delete", { body: { id: c.id } });
@@ -231,13 +306,13 @@ function Catalogs({ data, reload, canEdit }) {
       action={
         canEdit && (
           <Button variant="contained" startIcon={<AddRounded />} disabled={!data.configured} onClick={() => setAdd(true)}>
-            Adicionar catálogo
+            Adicionar catálogos
           </Button>
         )
       }
     >
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Vale o catálogo mais recente de cada fornecedor. Os preços das suas últimas compras também entram na comparação.
+        Envie vários de uma vez: a IA identifica o fornecedor em cada um. Vale o catálogo mais recente de cada fornecedor, e os preços das suas últimas compras também entram na comparação.
       </Typography>
       {list.length === 0 ? (
         <EmptyState icon={<DescriptionOutlined />} title="Nenhum catálogo ainda" description="Envie o PDF, a planilha, a foto ou o texto da lista de preços de cada fornecedor." />
@@ -268,13 +343,34 @@ function Catalogs({ data, reload, canEdit }) {
           })}
         </Stack>
       )}
-      {old > 0 && (
-        <Button size="small" sx={{ mt: 1 }} onClick={() => setShowOld((x) => !x)}>
-          {showOld ? "Esconder antigos" : `Ver ${old} catálogo(s) antigo(s)`}
-        </Button>
+      {(old > 0 || (canEdit && data.catalogs.length > 0)) && (
+        <Stack direction="row" spacing={1.5} sx={{ mt: 1.5, flexWrap: "wrap" }}>
+          {old > 0 && (
+            <Button size="small" onClick={() => setShowOld((x) => !x)}>
+              {showOld ? "Esconder antigos" : `Ver ${old} catálogo(s) antigo(s)`}
+            </Button>
+          )}
+          {canEdit && data.catalogs.length > 0 && (
+            <Button size="small" color="error" startIcon={<DeleteOutlineRounded />} onClick={() => setClearAll(true)}>
+              Excluir todos
+            </Button>
+          )}
+        </Stack>
       )}
       {add && <CatalogDialog onClose={() => setAdd(false)} onDone={reload} />}
       {view && <CatalogItems id={view} onClose={() => setView(null)} />}
+      <ConfirmDialog
+        open={clearAll}
+        title="Excluir todos os catálogos?"
+        description="Todos os catálogos enviados saem da comparação. Os preços das suas compras continuam."
+        confirmLabel="Excluir todos"
+        color="error"
+        onClose={() => setClearAll(false)}
+        onConfirm={() => {
+          setClearAll(false);
+          doClearAll();
+        }}
+      />
       <ConfirmDialog
         open={Boolean(remove)}
         title="Excluir este catálogo?"
@@ -406,7 +502,7 @@ function Result({ result, onOrders, ordering }) {
         <Section
           title="Pedidos sugeridos por fornecedor"
           action={
-            <Button variant="contained" startIcon={<ShoppingCartCheckoutRounded />} disabled={ordering} onClick={onOrders}>
+            <Button variant="contained" startIcon={<ShoppingCartCheckoutRounded />} disabled={ordering || !result.orders.some((g) => isUuid(g.supplierId))} onClick={onOrders}>
               Criar rascunhos de pedido
             </Button>
           }
@@ -418,6 +514,11 @@ function Result({ result, onOrders, ordering }) {
                   <Typography sx={{ fontWeight: 650 }}>{g.supplierName}</Typography>
                   <Typography sx={{ fontWeight: 650, whiteSpace: "nowrap" }}>{formatMoney(g.total)}</Typography>
                 </Stack>
+                {!isUuid(g.supplierId) && (
+                  <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                    Fornecedor sem cadastro: não entra nos rascunhos de pedido.
+                  </Typography>
+                )}
                 <Stack spacing={0.5} sx={{ mt: 1 }}>
                   {g.lines.map((l) => (
                     <Typography key={l.index} variant="body2" color="text.secondary">

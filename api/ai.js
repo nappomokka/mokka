@@ -1,6 +1,6 @@
 // Inteligência artificial (Claude, da Anthropic): assistente com os dados da empresa e cotação mágica.
 //   GET  /api/ai?action=status | catalogs | catalog&id=
-//   POST /api/ai?action=chat | catalog-upload | catalog-delete | compare | quote-orders
+//   POST /api/ai?action=chat | catalog-upload | catalog-delete | catalog-delete-all | compare | quote-orders
 import { getContext } from "./_lib/auth.js";
 import { assistantTools, runTool, systemPrompt } from "./_lib/assistant.js";
 import { owned } from "./_lib/biz.js";
@@ -12,13 +12,25 @@ import { addDays, isIsoDate, round2, round4, UNITS } from "../src/shared.js";
 
 const MAX_FILE = 4 * 1024 * 1024;
 
+/** Fornecedor do catálogo: o cadastrado ou, sem cadastro, o nome lido pela IA. */
+const CATALOG_KEY = "coalesce(supplier_id::text, 'n:' || lower(coalesce(supplier_name, '')))";
+
+const fold = (t) =>
+  String(t ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
 /** Ofertas atuais: último catálogo de cada fornecedor + preço da última compra de cada produto. */
 async function currentOffers(ctx) {
   const cat = await query(
-    `select ci.id, ci.name, ci.brand, ci.pack, ci.unit, ci.pack_qty, ci.price, ci.unit_price, s.id as supplier_id, s.trade_name, sc.created_at
-       from catalog_items ci join supplier_catalogs sc on sc.id = ci.catalog_id join suppliers s on s.id = sc.supplier_id
-      where ci.company_id = $1 and s.status = 'ativo'
-        and sc.id in (select distinct on (supplier_id) id from supplier_catalogs where company_id = $1 and status = 'pronto' order by supplier_id, created_at desc)
+    `select ci.id, ci.name, ci.brand, ci.pack, ci.unit, ci.pack_qty, ci.price, ci.unit_price, s.id as supplier_id,
+            coalesce(s.trade_name, sc.supplier_name, 'Fornecedor') as trade_name, sc.created_at
+       from catalog_items ci join supplier_catalogs sc on sc.id = ci.catalog_id left join suppliers s on s.id = sc.supplier_id
+      where ci.company_id = $1 and (s.id is null or s.status = 'ativo')
+        and sc.id in (select distinct on (${CATALOG_KEY}) id from supplier_catalogs where company_id = $1 and status = 'pronto' order by ${CATALOG_KEY}, created_at desc)
         and (sc.valid_until is null or sc.valid_until >= $2)`,
     [ctx.companyId, ctx.today],
   );
@@ -38,7 +50,7 @@ async function currentOffers(ctx) {
       id: `c${x.id.slice(0, 8)}${x.id.slice(-4)}`,
       rawId: x.id,
       source: "catalogo",
-      supplierId: x.supplier_id,
+      supplierId: x.supplier_id ?? `n:${fold(x.trade_name)}`,
       supplierName: x.trade_name,
       name: x.name,
       brand: x.brand,
@@ -82,9 +94,11 @@ export const { GET, POST } = route({
       const ctx = await getContext(request, "cotacao");
       const r = await query(
         `select sc.id, sc.title, sc.source, sc.file_id, sc.file_name, sc.valid_until, sc.status, sc.error, sc.item_count, sc.created_at,
-                s.id as supplier_id, s.trade_name, u.name as created_name,
-                sc.id = (select id from supplier_catalogs x where x.supplier_id = sc.supplier_id and x.status = 'pronto' order by created_at desc limit 1) as current
-           from supplier_catalogs sc join suppliers s on s.id = sc.supplier_id left join users u on u.id = sc.created_by
+                s.id as supplier_id, coalesce(s.trade_name, sc.supplier_name, 'Fornecedor') as trade_name, u.name as created_name,
+                sc.id = (select x.id from supplier_catalogs x where x.company_id = sc.company_id and x.status = 'pronto'
+                          and coalesce(x.supplier_id::text, 'n:' || lower(coalesce(x.supplier_name, ''))) = coalesce(sc.supplier_id::text, 'n:' || lower(coalesce(sc.supplier_name, '')))
+                          order by x.created_at desc limit 1) as current
+           from supplier_catalogs sc left join suppliers s on s.id = sc.supplier_id left join users u on u.id = sc.created_by
           where sc.company_id = $1 order by sc.created_at desc limit 200`,
         [ctx.companyId],
       );
@@ -94,7 +108,7 @@ export const { GET, POST } = route({
     if (action === "catalog") {
       const ctx = await getContext(request, "cotacao");
       const id = requireUuid(url.searchParams.get("id"), "Catálogo");
-      const c = await one("select sc.*, s.trade_name from supplier_catalogs sc join suppliers s on s.id = sc.supplier_id where sc.id = $1 and sc.company_id = $2", [id, ctx.companyId]);
+      const c = await one("select sc.*, coalesce(s.trade_name, sc.supplier_name, 'Fornecedor') as trade_name from supplier_catalogs sc left join suppliers s on s.id = sc.supplier_id where sc.id = $1 and sc.company_id = $2", [id, ctx.companyId]);
       if (!c) throw new HttpError(404, "Catálogo não encontrado.");
       const items = await query("select name, brand, code, pack, unit, pack_qty, price, unit_price from catalog_items where catalog_id = $1 order by name limit 3000", [id]);
       return json({ catalog: c, items: items.rows });
@@ -107,8 +121,8 @@ export const { GET, POST } = route({
     if (action === "catalog-upload") {
       const ctx = await getContext(request, "cotacao", "write");
       const form = await request.formData();
-      const supplierId = String(form.get("supplierId") ?? "");
-      if (!isUuid(supplierId)) throw new HttpError(400, "Escolha o fornecedor.", { fields: { supplierId: "Escolha o fornecedor" } });
+      // Fornecedor é opcional: sem ele, a IA lê o nome no próprio catálogo.
+      const supplierId = isUuid(String(form.get("supplierId") ?? "")) ? String(form.get("supplierId")) : null;
       const validUntil = isIsoDate(String(form.get("validUntil") ?? "")) ? String(form.get("validUntil")) : null;
       const text = String(form.get("text") ?? "").trim();
       const file = form.get("file");
@@ -136,10 +150,22 @@ export const { GET, POST } = route({
         if (text) source.text = text;
       }
       if (!source) throw new HttpError(400, "Envie o arquivo do catálogo ou cole o texto da lista de preços.");
-      const supplier = await one("select id, trade_name from suppliers where id = $1 and company_id = $2", [supplierId, ctx.companyId]);
-      if (!supplier) throw new HttpError(404, "Fornecedor não encontrado.");
-      const extracted = await extractCatalog(source, supplier.trade_name);
       const title = String(form.get("title") ?? "").trim().slice(0, 120) || fileName || "Lista de preços";
+      source.fileName = title;
+      let supplier = null;
+      if (supplierId) {
+        supplier = await one("select id, trade_name from suppliers where id = $1 and company_id = $2", [supplierId, ctx.companyId]);
+        if (!supplier) throw new HttpError(404, "Fornecedor não encontrado.");
+      }
+      const extracted = await extractCatalog(source, supplier?.trade_name ?? null);
+      if (!supplier) {
+        // Nome lido pela IA (ou o nome do arquivo); se bater com um fornecedor cadastrado, liga ao cadastro.
+        const guess = extracted.supplier || title.replace(/\.[a-z0-9]{2,4}$/i, "").replace(/^(cat[aá]logo|tabela|lista)( de pre[cç]os)?[\s_-]*/i, "").trim() || "Fornecedor";
+        const key = fold(guess);
+        const all = await query("select id, trade_name, legal_name from suppliers where company_id = $1 and status = 'ativo'", [ctx.companyId]);
+        const match = key.length >= 3 ? all.rows.find((x) => [x.trade_name, x.legal_name].some((n) => n && (fold(n) === key || fold(n).includes(key) || key.includes(fold(n))))) : null;
+        supplier = match ? { id: match.id, trade_name: match.trade_name } : { id: null, trade_name: guess.slice(0, 120) };
+      }
       const res = await tx(async (db) => {
         let fileId = null;
         if (stored) {
@@ -150,9 +176,9 @@ export const { GET, POST } = route({
           fileId = f.id;
         }
         const c = await db.one(
-          `insert into supplier_catalogs (company_id, supplier_id, title, source, file_id, file_name, valid_until, item_count, created_by)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id`,
-          [ctx.companyId, supplierId, title, stored ? "arquivo" : "texto", fileId, fileName, validUntil ?? extracted.validUntil, extracted.items.length, ctx.userId],
+          `insert into supplier_catalogs (company_id, supplier_id, supplier_name, title, source, file_id, file_name, valid_until, item_count, created_by)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
+          [ctx.companyId, supplier.id, supplier.trade_name, title, stored ? "arquivo" : "texto", fileId, fileName, validUntil ?? extracted.validUntil, extracted.items.length, ctx.userId],
         );
         const it = extracted.items;
         await db.query(
@@ -163,7 +189,7 @@ export const { GET, POST } = route({
         await audit(db, ctx, "create", "supplier_catalog", c.id, { supplier: supplier.trade_name, items: it.length });
         return c.id;
       });
-      return json({ ok: true, id: res, count: extracted.items.length, message: `Catálogo de ${supplier.trade_name} lido: ${extracted.items.length} produtos com preço.` });
+      return json({ ok: true, id: res, count: extracted.items.length, supplier: supplier.trade_name, linked: Boolean(supplier.id), message: `Catálogo de ${supplier.trade_name} lido: ${extracted.items.length} produtos com preço.` });
     }
 
     const body = await readJson(request);
@@ -182,7 +208,7 @@ export const { GET, POST } = route({
       const messages = [...history];
       const used = [];
       for (let round = 0; round < 8; round++) {
-        const result = await claude({ system, messages, tools, maxTokens: 2500 });
+        const result = await claude({ system, messages, tools, maxTokens: 8000 });
         const calls = (result.content ?? []).filter((b) => b.type === "tool_use");
         if (result.stop_reason !== "tool_use" || !calls.length) {
           const answer = textOf(result) || "Não consegui montar uma resposta. Tente perguntar de outro jeito.";
@@ -200,6 +226,18 @@ export const { GET, POST } = route({
         messages.push({ role: "user", content: outputs });
       }
       return json({ answer: "A pergunta exigiu consultas demais. Tente algo mais específico (um período ou um produto).", tools: [...new Set(used)] });
+    }
+
+    if (action === "catalog-delete-all") {
+      const ctx = await getContext(request, "cotacao", "write");
+      const n = await tx(async (db) => {
+        const files = await db.query("delete from supplier_catalogs where company_id = $1 returning file_id", [ctx.companyId]);
+        const ids = files.rows.map((r) => r.file_id).filter(Boolean);
+        if (ids.length) await db.query("delete from files where company_id = $1 and id = any($2::uuid[])", [ctx.companyId, ids]);
+        await audit(db, ctx, "delete", "supplier_catalog", null, { all: true, count: files.rowCount });
+        return files.rowCount;
+      });
+      return json({ ok: true, message: n ? `${n} catálogo(s) excluído(s).` : "Não havia catálogos." });
     }
 
     if (action === "catalog-delete") {
