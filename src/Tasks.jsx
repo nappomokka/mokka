@@ -28,9 +28,20 @@ import { api } from "./api";
 import { useSession } from "./App";
 import { NotesPanel } from "./Notes";
 import { formatDate, formatDateTime, initials, ROLE_LABELS, TASK_CATEGORIES, TASK_PRIORITIES, TASK_STATUS } from "./shared";
-import { ConfirmDialog, DateField, EmptyState, FieldGrid, InfoGrid, Loading, PageHeader, Section, StatusChip, SubmitButton, useApi, useToast } from "./ui";
+import { ConfirmDialog, DateField, demoDate, DemoFill, demoInt, demoPick, EmptyState, FieldGrid, InfoGrid, Loading, PageHeader, Section, StatusChip, SubmitButton, useApi, useToast } from "./ui";
 
 /* ---------- Formulário (também usado a partir de compras e lançamentos) ---------- */
+
+const DEMO_TASKS = [
+  { title: "Conferir a entrega do Frigorífico Boi Bom", category: "recebimento", description: "Pesar as peças de picanha e fraldinha e conferir a validade antes de assinar." },
+  { title: "Trocar o filtro da coifa da cozinha", category: "manutencao", description: "O filtro está saturado. Chamar o técnico de sempre e pedir nota fiscal." },
+  { title: "Pagar o boleto do Atacado Santista", category: "financeiro", description: "Vence na sexta. Conferir se o valor bate com o pedido." },
+  { title: "Fazer o inventário do bar", category: "estoque", description: "Contar destilados, vinhos e cervejas long neck. Lançar no Mokka ao terminar." },
+  { title: "Montar a escala do fim de semana", category: "equipe", description: "Sexta e sábado com reforço no salão a partir das 19h." },
+  { title: "Postar o prato do dia no Instagram", category: "marketing", description: "Foto do risoto de camarão com luz natural, antes das 11h." },
+  { title: "Renovar o alvará de funcionamento", category: "vistorias", description: "Separar os documentos e agendar com o despachante." },
+  { title: "Pedir orçamento de gelo para o evento", category: "eventos", description: "Evento de 120 pessoas no sábado. Pedir 3 orçamentos." },
+];
 
 export function TaskDialog({ open, onClose, initial, preset, onSaved }) {
   const toast = useToast();
@@ -49,6 +60,12 @@ export function TaskDialog({ open, onClose, initial, preset, onSaved }) {
   const [errors, setErrors] = useState({});
   const [pending, setPending] = useState(false);
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
+  const fillDemo = () => {
+    const t = demoPick(DEMO_TASKS);
+    const person = demoPick(people?.people ?? []);
+    setV((x) => ({ ...x, title: t.title, category: t.category, description: t.description, assignedTo: person?.id ?? x.assignedTo, dueDate: demoDate(demoInt(1, 7)), priority: demoPick(Object.keys(TASK_PRIORITIES)) }));
+    setErrors({});
+  };
 
   async function submit(e) {
     e.preventDefault();
@@ -73,6 +90,7 @@ export function TaskDialog({ open, onClose, initial, preset, onSaved }) {
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             {preset?.linkLabel && <Alert severity="info">Ligada a: {preset.linkLabel}</Alert>}
+            {!initial && <DemoFill onFill={fillDemo} sx={{ mt: -1 }} />}
             <TextField label="O que precisa ser feito" required autoFocus value={v.title} onChange={set("title")} error={Boolean(errors.title)} helperText={errors.title} />
             <FieldGrid>
               <TextField select label="Assunto" required value={v.category} onChange={set("category")} error={Boolean(errors.category)} helperText={errors.category}>

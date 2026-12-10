@@ -26,7 +26,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useSession } from "./App";
 import { addDays, can, formatDate, formatMoney, monthEnd, monthStart, MONTHS, weekdayOf, WEEKDAYS, WEEKDAYS_LONG } from "./shared";
-import { DateField, FieldGrid, Loading, NoAccess, PageHeader, SubmitButton, useAction, useApi } from "./ui";
+import { DateField, DemoFill, demoInt, demoPick, FieldGrid, Loading, NoAccess, PageHeader, SubmitButton, useAction, useApi } from "./ui";
 
 /** Cores por tipo/situação (pago, pendente, atrasado, entrega…). */
 const TONES = {
@@ -95,6 +95,11 @@ function ReminderDialog({ initial, date, onClose, onDone }) {
   const { run, pending } = useAction();
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
   const id = initial?.reminderId;
+  const fillDemo = () => {
+    const [title, kind] = demoPick([["Renovar contrato do aluguel", "contrato"], ["Manutenção do ar-condicionado", "manutencao"], ["Fazer pedido de bebidas", "pedido"], ["Reunião com o contador", "lembrete"], ["Trocar extintores", "manutencao"]]);
+    setV((x) => ({ ...x, title, kind, time: `${String(demoInt(8, 18)).padStart(2, "0")}:${demoPick(["00", "30"])}`, notes: "Lembrete de teste da conta de demonstração." }));
+    setErrors({});
+  };
   async function submit(e) {
     e.preventDefault();
     try {
@@ -109,6 +114,7 @@ function ReminderDialog({ initial, date, onClose, onDone }) {
         <DialogTitle>{id ? "Lembrete" : "Novo lembrete"}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
+            {!id && <DemoFill onFill={fillDemo} sx={{ mt: -1 }} />}
             <TextField label="Título" required autoFocus value={v.title} onChange={set("title")} error={Boolean(errors.title)} helperText={errors.title} />
             <TextField select label="Tipo" value={v.kind} onChange={set("kind")}>
               {Object.entries(REMINDER_KINDS).map(([k, l]) => (

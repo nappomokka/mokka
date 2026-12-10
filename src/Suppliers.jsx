@@ -44,20 +44,25 @@ import {
   Attachments,
   categoryOptions,
   DataTable,
+  demoCnpj,
+  DemoFill,
+  demoInt,
+  demoPhone,
+  demoPick,
   EmptyState,
   FieldGrid,
   FormSection,
   InfoGrid,
   Loading,
-  Money,
   MobileRow,
+  Money,
   NoAccess,
   PageHeader,
   reloadOptions,
   Section,
-  StatusChip,
   Stat,
   StatGrid,
+  StatusChip,
   SubmitButton,
   useApi,
   useOptions,
@@ -250,6 +255,21 @@ function DayPicker({ label, value, onChange }) {
   );
 }
 
+const DEMO_SUPPLIERS = [
+  ["Distribuidora Maré Alta", "Maré Alta Distribuidora de Alimentos Ltda", "Bruno Siqueira"],
+  ["Hortifruti Bom Jardim", "Bom Jardim Comércio de Hortifrutigranjeiros Ltda", "Dona Cida"],
+  ["Pescados do Porto", "Porto Pescados e Frutos do Mar Ltda", "Rogério Lima"],
+  ["Laticínios Serra Verde", "Serra Verde Indústria de Laticínios Ltda", "Fernanda Alves"],
+  ["Bebidas Litoral Sul", "Litoral Sul Distribuidora de Bebidas Ltda", "Marcos Paulo"],
+  ["Embalagens Santos", "Santos Comércio de Embalagens Ltda", "Juliana Prado"],
+];
+const DEMO_STREETS = [
+  ["Av. Ana Costa", "Gonzaga", "11060-001"],
+  ["Rua Amador Bueno", "Centro", "11013-151"],
+  ["Av. Conselheiro Nébias", "Boqueirão", "11045-002"],
+  ["Rua Comendador Martins", "Vila Mathias", "11015-530"],
+];
+
 function SupplierForm({ initial }) {
   const { me } = useSession();
   const navigate = useNavigate();
@@ -278,6 +298,45 @@ function SupplierForm({ initial }) {
         .catch(() => {});
     }
   };
+  const fillDemo = () => {
+    const [tradeName, legalName, contactName] = demoPick(DEMO_SUPPLIERS);
+    const [street, district, postalCode] = demoPick(DEMO_STREETS);
+    const cats = categoryOptions(options, "fornecedor");
+    const slug = tradeName.toLowerCase().normalize("NFD").replace(/[^a-z]+/g, "");
+    const order = [demoInt(1, 3), demoInt(4, 5)];
+    setV((x) => ({
+      ...x,
+      tradeName,
+      legalName,
+      document: demoCnpj(),
+      stateRegistration: String(demoInt(100000000, 999999999)),
+      categoryId: demoPick(cats)?.id ?? "",
+      status: "ativo",
+      contactName,
+      phone: demoPhone(false),
+      whatsapp: demoPhone(true),
+      email: `pedidos@${slug}.com.br`,
+      website: `www.${slug}.com.br`,
+      postalCode,
+      street,
+      number: String(demoInt(10, 2000)),
+      complement: "",
+      district,
+      city: "Santos",
+      state: "SP",
+      orderDays: order,
+      deliveryDays: order.map((d) => d + 1),
+      deliveryWindow: "7h às 11h",
+      orderCutoff: "16:00",
+      leadTimeDays: "1",
+      minOrder: `R$ ${demoPick([200, 300, 400, 500])}`,
+      freight: "Frete grátis acima do pedido mínimo",
+      paymentMethods: ["boleto", "pix"],
+      paymentTerms: demoPick(["14", "21", "28", "30/60"]),
+      ...(finance ? { pixKey: `financeiro@${slug}.com.br`, bankName: demoPick(["Itaú", "Bradesco", "Santander", "Banco do Brasil"]), bankAgency: String(demoInt(1000, 9999)), bankAccount: `${demoInt(10000, 99999)}-${demoInt(0, 9)}` } : {}),
+    }));
+    setErrors({});
+  };
   const f = (k, extra = {}) => ({ value: v[k] ?? "", onChange: set(k, extra.mask), error: Boolean(errors[k]), helperText: errors[k] ?? extra.helperText });
 
   async function submit(e) {
@@ -301,6 +360,7 @@ function SupplierForm({ initial }) {
       <PageHeader title={initial?.id ? `Editar ${initial.tradeName}` : "Novo fornecedor"} subtitle="Só o nome fantasia é obrigatório. O resto pode ser completado depois." />
       <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
+        {!initial?.id && <DemoFill onFill={fillDemo} />}
         <FormSection title="Identificação">
           <FieldGrid columns={3}>
             <TextField label="Nome fantasia" required autoFocus {...f("tradeName")} />

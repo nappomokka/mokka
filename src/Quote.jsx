@@ -29,7 +29,7 @@ import { Link } from "react-router-dom";
 import { api } from "./api";
 import { useSession } from "./App";
 import { can, formatDate, formatMoney, formatNumber, parseDecimal, UNITS } from "./shared";
-import { ConfirmDialog, DataTable, DateField, EmptyState, Loading, MobileRow, newKey, PageHeader, Section, useApi, useOptions, useToast } from "./ui";
+import { ConfirmDialog, DataTable, DateField, DemoFill, EmptyState, Loading, MobileRow, newKey, PageHeader, Section, useApi, useOptions, useToast } from "./ui";
 import { xlsxToText } from "./xlsx";
 
 const STORE_KEY = "gestao-cotacao-lista";
@@ -68,6 +68,23 @@ export function parseLine(line) {
 const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v ?? ""));
 
 /* ---------- Catálogos ---------- */
+
+const DEMO_PRICE_LIST = `*DISTRIBUIDORA MARÉ ALTA*
+Tabela da semana – pedidos até 16h
+
+Picanha bovina kg ...... R$ 84,90
+Fraldinha kg ........... R$ 47,50
+Peito de frango kg ..... R$ 18,90
+Bacon manta kg ......... R$ 36,90
+Muçarela kg ............ R$ 37,90
+Batata palito 2,5 kg ... R$ 42,50
+Óleo de soja 900 ml .... R$ 8,39
+Arroz 5 kg ............. R$ 27,90
+Cebola kg .............. R$ 5,10
+Limão kg ............... R$ 6,90
+Cerveja lata 350 ml cx 12 ... R$ 43,90
+Gelo saco 5 kg ......... R$ 10,50`;
+const DEMO_SHOPPING = ["12 kg picanha", "8 kg fraldinha", "10 kg peito de frango", "5 kg bacon", "6 kg muçarela", "4 pct batata palito 2,5 kg", "15 un óleo de soja", "20 kg cebola", "5 kg limão", "4 cx cerveja lata", "8 sacos de gelo"];
 
 const FILE_STATUS = { espera: "Na fila", lendo: "Lendo…", ok: "Lido", erro: "Erro" };
 
@@ -179,7 +196,10 @@ function CatalogDialog({ onClose, onDone }) {
               </Typography>
             </Box>
           ) : (
-            <TextField multiline minRows={8} value={text} disabled={pending} onChange={(e) => setText(e.target.value)} placeholder={"Cole aqui a lista que o fornecedor mandou no WhatsApp ou e-mail.\nEx.: Picanha resfriada kg 69,90\nLimão taiti cx 20 kg 98,00"} />
+            <>
+              <DemoFill onFill={() => setText(DEMO_PRICE_LIST)} sx={{ mt: -1 }} />
+              <TextField multiline minRows={8} value={text} disabled={pending} onChange={(e) => setText(e.target.value)} placeholder={"Cole aqui a lista que o fornecedor mandou no WhatsApp ou e-mail.\nEx.: Picanha resfriada kg 69,90\nLimão taiti cx 20 kg 98,00"} />
+            </>
           )}
           {files.length > 0 && (
             <Stack spacing={1}>
@@ -433,6 +453,7 @@ function ShoppingList({ list, setList }) {
         <Button startIcon={<AddRounded />} onClick={() => setList((l) => [...l, { key: newKey(), text: "", qty: "", unit: "un" }])}>
           Adicionar item
         </Button>
+        <DemoFill onFill={() => setList(DEMO_SHOPPING.map(parseLine))} />
       </Stack>
       {list.length === 0 ? (
         <Typography variant="body2" color="text.secondary">

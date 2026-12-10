@@ -3,6 +3,7 @@ import DarkModeRounded from "@mui/icons-material/DarkModeRounded";
 import LightModeRounded from "@mui/icons-material/LightModeRounded";
 import LockRounded from "@mui/icons-material/LockRounded";
 import AttachFileRounded from "@mui/icons-material/AttachFileRounded";
+import AutoFixHighRounded from "@mui/icons-material/AutoFixHighRounded";
 import CalendarTodayRounded from "@mui/icons-material/CalendarTodayRounded";
 import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
 import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
@@ -44,6 +45,7 @@ import Typography from "@mui/material/Typography";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "./api";
+import { useSession } from "./App";
 import { isHex } from "./theme";
 import { addDays, brToIso, formatDate, formatMoney, isoToBr, maskDate, maskMoney, monthEnd, monthStart, toCsv, todayISO } from "./shared";
 
@@ -327,6 +329,46 @@ export function ImageUpload({ src, fallback, label, uploadPath, removePath, onDo
         }}
       />
     </Stack>
+  );
+}
+
+/* ---------- Conta de demonstração: preencher formulários com dados de teste ---------- */
+
+export const demoPick = (list) => list[Math.floor(Math.random() * list.length)];
+export const demoInt = (min, max) => Math.floor(min + Math.random() * (max - min + 1));
+/** Valor em reais no formato do campo (ex.: "1.234,50"). */
+export const demoMoney = (min, max) => moneyInputFrom(min + Math.random() * (max - min));
+function moneyInputFrom(n) {
+  return (Math.round(n * 100) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+/** Data aaaa-mm-dd daqui a N dias. */
+export const demoDate = (days) => addDays(todayISO(), days);
+/** CNPJ válido (com dígitos verificadores) e formatado. */
+export function demoCnpj() {
+  const n = Array.from({ length: 8 }, () => demoInt(0, 9)).concat([0, 0, 0, 1]);
+  const dv = (base) => {
+    const w = base.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const r = base.reduce((a, d, i) => a + d * w[i], 0) % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  n.push(dv(n));
+  n.push(dv(n));
+  const d = n.join("");
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+}
+export const demoPhone = (mobile = true) => (mobile ? `(13) 9${demoInt(8000, 9999)}-${demoInt(1000, 9999)}` : `(13) 3${demoInt(200, 499)}-${demoInt(1000, 9999)}`);
+
+export const useIsDemo = () => Boolean(useSession()?.me?.company?.settings?.demo);
+
+/** Link simples "Preencher com dados de teste": só aparece na conta de demonstração. */
+export function DemoFill({ onFill, sx }) {
+  if (!useIsDemo()) return null;
+  return (
+    <Box sx={[{ display: "flex" }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>
+      <Button size="small" variant="text" startIcon={<AutoFixHighRounded />} onClick={onFill} sx={{ px: 1, minHeight: 32 }}>
+        Preencher com dados de teste
+      </Button>
+    </Box>
   );
 }
 

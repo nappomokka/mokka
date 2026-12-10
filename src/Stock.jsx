@@ -40,17 +40,23 @@ import {
   ConfirmDialog,
   DataTable,
   DateField,
+  demoDate,
+  DemoFill,
+  demoInt,
+  demoMoney,
+  demoPick,
   EmptyState,
   FieldGrid,
   Loading,
-  Money,
   MobileRow,
+  Money,
   MoneyField,
   newKey,
   NoAccess,
   PageHeader,
   PeriodFilter,
   periodPreset,
+  ProductPicker,
   QtyField,
   reloadOptions,
   Stat,
@@ -61,7 +67,6 @@ import {
   useOptions,
   useTab,
   useToast,
-  ProductPicker,
 } from "./ui";
 
 const CameraScanner = lazy(() => import("./Scanner"));
@@ -100,6 +105,24 @@ export function MovementDialog({ product: fixed, direction: initialDirection = "
   const hasPack = product?.purchaseUnit && product.purchaseUnit !== product.unit && Number(product.conversionFactor) > 1;
   const baseQty = (parseDecimal(qty) ?? 0) * Number(factor);
 
+  const fillDemo = () => {
+    const p = fixed ?? demoPick((options?.products ?? []).filter((x) => x.status === "ativo"));
+    if (!fixed && p) setProductId(p.id);
+    setQty(String(demoInt(1, 5)));
+    setFactor(1);
+    if (direction === "entrada") {
+      setType("compra");
+      setUnitCost(demoMoney(5, 60));
+      setSupplierId(demoPick(options?.suppliers ?? [])?.id ?? "");
+      setBatchCode(`L${demoInt(1000, 9999)}`);
+      setExpiresOn(demoDate(demoInt(5, 60)));
+    } else {
+      setType(demoPick(["consumo", "perda", "venda"]));
+      setReason(demoPick(["Produção do almoço", "Caiu no chão", "Evento da sexta", "Teste da demonstração"]));
+    }
+    setErrors({});
+  };
+
   async function submit(e) {
     e.preventDefault();
     setPending(true);
@@ -122,6 +145,7 @@ export function MovementDialog({ product: fixed, direction: initialDirection = "
         <DialogTitle>{title ?? (direction === "entrada" ? "Entrada de estoque" : "Saída de estoque")}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
+            <DemoFill onFill={fillDemo} sx={{ mt: -1 }} />
             <ToggleButtonGroup
               exclusive
               fullWidth
@@ -230,6 +254,17 @@ function TransferDialog({ onClose, onDone }) {
   const { run, pending } = useAction();
   const product = (options?.products ?? []).find((p) => p.id === v.productId);
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e?.target ? e.target.value : e }));
+  const fillDemo = async () => {
+    // Escolhe um produto que tenha saldo em algum local, para a transferência dar certo.
+    const ls = (options?.locations ?? []).filter((l) => l.isActive);
+    const data = await api("/api/stock?action=overview").catch(() => null);
+    const withStock = (data?.products ?? []).flatMap((p) => (p.locations ?? []).filter((l) => l.qty >= 2).map((l) => ({ p, l })));
+    const pick = demoPick(withStock);
+    if (!pick) return;
+    const to = demoPick(ls.filter((l) => l.id !== pick.l.id));
+    setV({ productId: pick.p.id, fromLocationId: pick.l.id, toLocationId: to?.id ?? "", qty: String(Math.max(1, Math.min(demoInt(1, 3), Math.floor(pick.l.qty / 2)))) });
+    setErrors({});
+  };
   async function submit(e) {
     e.preventDefault();
     try {
@@ -245,6 +280,7 @@ function TransferDialog({ onClose, onDone }) {
         <DialogTitle>Transferência entre locais</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
+            <DemoFill onFill={fillDemo} sx={{ mt: -1 }} />
             <ProductPicker products={(options?.products ?? []).filter((p) => p.status === "ativo")} required value={v.productId} onChange={set("productId")} error={errors.productId} />
             <FieldGrid>
               <TextField select label="De" required value={v.fromLocationId} onChange={set("fromLocationId")} error={Boolean(errors.fromLocationId)} helperText={errors.fromLocationId}>

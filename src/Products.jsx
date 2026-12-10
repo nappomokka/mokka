@@ -34,19 +34,23 @@ import { MovementDialog, ReverseMovementDialog } from "./Stock";
 import {
   categoryOptions,
   DataTable,
+  DemoFill,
+  demoInt,
+  demoMoney,
+  demoPick,
   EmptyState,
   FieldGrid,
   FormSection,
   ImageUpload,
   InfoGrid,
   Loading,
-  Money,
   MobileRow,
+  Money,
   MoneyField,
   NoAccess,
   PageHeader,
-  qtyInput,
   QtyField,
+  qtyInput,
   reloadOptions,
   Section,
   Stat,
@@ -194,6 +198,16 @@ function ProductList() {
 
 /* ---------- Formulário ---------- */
 
+const DEMO_PRODUCTS = [
+  { name: "Camarão cinza limpo", brand: "Pescados do Porto", unit: "kg", purchaseUnit: "cx", factor: 2, cost: [69, 89], sale: null, type: "insumo" },
+  { name: "Azeite extra virgem 500 ml", brand: "Gallo", unit: "gf", purchaseUnit: "cx", factor: 6, cost: [28, 36], sale: null, type: "insumo" },
+  { name: "Cerveja IPA long neck 355 ml", brand: "Praya", unit: "un", purchaseUnit: "cx", factor: 24, cost: [7, 9], sale: [18, 24], type: "revenda" },
+  { name: "Queijo parmesão ralado", brand: "Tirolez", unit: "kg", purchaseUnit: "pct", factor: 1, cost: [62, 78], sale: null, type: "insumo" },
+  { name: "Água tônica lata 350 ml", brand: "Schweppes", unit: "un", purchaseUnit: "pct", factor: 12, cost: [3, 4.5], sale: [8, 10], type: "revenda" },
+  { name: "Arroz arbóreo 1 kg", brand: "Paganini", unit: "kg", purchaseUnit: "cx", factor: 10, cost: [24, 32], sale: null, type: "insumo" },
+  { name: "Guardanapo de papel 24x24", brand: "Snob", unit: "pct", purchaseUnit: "cx", factor: 20, cost: [4, 6], sale: null, type: "consumo" },
+];
+
 function ProductForm({ initial }) {
   const navigate = useNavigate();
   const toast = useToast();
@@ -224,6 +238,32 @@ function ProductForm({ initial }) {
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
   const err = (k) => ({ error: Boolean(errors[k]), helperText: errors[k] });
   const hasPurchaseUnit = v.purchaseUnit && v.purchaseUnit !== v.unit;
+
+  const fillDemo = () => {
+    const d = demoPick(DEMO_PRODUCTS);
+    const cats = categoryOptions(options, "produto");
+    const locs = (options?.locations ?? []).filter((l) => l.isActive);
+    const min = demoInt(2, 10);
+    setV((x) => ({
+      ...x,
+      name: d.name,
+      brand: d.brand,
+      type: d.type,
+      sku: `DEMO-${demoInt(1000, 9999)}`,
+      categoryId: demoPick(cats)?.id ?? "",
+      description: "Produto de teste criado na conta de demonstração.",
+      status: "ativo",
+      unit: d.unit,
+      purchaseUnit: d.factor > 1 ? d.purchaseUnit : "",
+      conversionFactor: String(d.factor),
+      salePrice: d.sale ? demoMoney(...d.sale) : "",
+      minQty: String(min),
+      idealQty: String(min * 3),
+      defaultLocationId: demoPick(locs)?.id ?? "",
+      trackBatches: d.type === "insumo" && d.unit === "kg",
+    }));
+    setErrors({});
+  };
 
   async function generate() {
     try {
@@ -268,6 +308,7 @@ function ProductForm({ initial }) {
       <PageHeader title={initial?.id ? `Editar ${initial.name}` : "Novo produto"} subtitle="O saldo não é digitado aqui: vem das compras, entradas, saídas e inventários." />
       <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
+        {!initial?.id && <DemoFill onFill={fillDemo} />}
         <FormSection title="Identificação">
           <FieldGrid columns={3}>
             <TextField label="Nome" required autoFocus value={v.name} onChange={set("name")} {...err("name")} />

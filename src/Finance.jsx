@@ -55,13 +55,18 @@ import {
   ConfirmDialog,
   DataTable,
   DateField,
+  demoDate,
+  DemoFill,
+  demoInt,
+  demoMoney,
+  demoPick,
   EmptyState,
   FieldGrid,
   FormSection,
   InfoGrid,
   Loading,
-  Money,
   MobileRow,
+  Money,
   MoneyField,
   newKey,
   NoAccess,
@@ -224,6 +229,9 @@ function EntriesTab({ today, canEdit }) {
 /* Formulário                                                          */
 /* ================================================================== */
 
+const DEMO_EXPENSES = ["Manutenção da câmara fria", "Conta de energia", "Gás GLP (2 botijões P45)", "Material de limpeza", "Conserto da chapa", "Lavanderia das toalhas", "Dedetização mensal", "Honorários do contador"];
+const DEMO_INCOMES = ["Evento corporativo (sinal)", "Aluguel do salão para aniversário", "Venda de vale-presente", "Repasse iFood da semana", "Coffee break para empresa"];
+
 function EntryForm({ initial }) {
   const { me } = useSession();
   const navigate = useNavigate();
@@ -263,6 +271,26 @@ function EntryForm({ initial }) {
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
   const err = (k) => ({ error: Boolean(errors[k]), helperText: errors[k] });
   const cats = categoryOptions(options, v.kind);
+  const fillDemo = () => {
+    const kind = v.kind;
+    const cat = demoPick(categoryOptions(options, kind));
+    const acc = demoPick((options?.accounts ?? []).filter((a) => a.isActive));
+    const sup = kind === "despesa" ? demoPick(options?.suppliers ?? []) : null;
+    setV((x) => ({
+      ...x,
+      description: demoPick(kind === "despesa" ? DEMO_EXPENSES : DEMO_INCOMES),
+      amount: kind === "despesa" ? demoMoney(120, 2400) : demoMoney(800, 6000),
+      categoryId: cat?.id ?? "",
+      accountId: acc?.id ?? "",
+      supplierId: sup?.id ?? "",
+      paymentMethod: demoPick(["pix", "boleto", "transferencia"]),
+      competenceDate: today,
+      dueDate: demoDate(demoInt(2, 20)),
+      documentNumber: String(demoInt(1000, 99999)),
+      notes: "Lançamento de teste da conta de demonstração.",
+    }));
+    setErrors({});
+  };
   const installmentPreview = useMemo(() => {
     const total = parseDecimal(v.amount);
     const n = Number(v.installments);
@@ -296,6 +324,7 @@ function EntryForm({ initial }) {
       <PageHeader title={editing ? `Editar ${kindLabel(v.kind).toLowerCase()}` : `Nova ${kindLabel(v.kind).toLowerCase()}`} />
       <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
+        {!editing && <DemoFill onFill={fillDemo} />}
         {initial?.purchaseId && <Alert severity="info">Esta conta veio da compra #{initial.purchaseNumber}. O valor só muda pelo pedido.</Alert>}
         <FormSection title="Lançamento">
           <Stack spacing={2}>
@@ -811,6 +840,18 @@ export function DailyRevenueDialog({ onClose, onDone }) {
   const [pending, setPending] = useState(false);
   const [requestKey] = useState(newKey);
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
+  const fillDemo = () => {
+    const card = Math.random() < 0.6;
+    setV((x) => ({
+      ...x,
+      amount: demoMoney(2500, 9800),
+      channel: demoPick(["Salão", "Delivery", "iFood", "Evento"]),
+      accountId: demoPick((options?.accounts ?? []).filter((a) => a.isActive))?.id ?? x.accountId,
+      paymentMethod: card ? "cartao_credito" : "pix",
+      fees: card ? demoMoney(60, 280) : "",
+    }));
+    setErrors({});
+  };
   async function submit(e) {
     e.preventDefault();
     setPending(true);
@@ -829,6 +870,7 @@ export function DailyRevenueDialog({ onClose, onDone }) {
       <form onSubmit={submit} noValidate>
         <DialogTitle>Faturamento do dia</DialogTitle>
         <DialogContent>
+          <DemoFill onFill={fillDemo} sx={{ mb: 1 }} />
           <Typography color="text.secondary" sx={{ mb: 2 }}>
             Lance o total vendido no dia (ou por canal: salão, delivery). Taxas de cartão e plataformas entram como despesa variável.
           </Typography>
@@ -1032,6 +1074,10 @@ function AccountDialog({ initial, onClose, onDone }) {
   const [errors, setErrors] = useState({});
   const { run, pending } = useAction();
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
+  const fillDemo = () => {
+    setV((x) => ({ ...x, name: demoPick(["Itaú empresa", "Caixa da loja", "Maquininha Stone", "Nubank PJ", "Cofre do bar"]), kind: demoPick(["banco", "caixa", "cartao"]), openingBalance: demoMoney(500, 15000), negative: false, openingDate: demoDate(-demoInt(5, 60)) }));
+    setErrors({});
+  };
   async function submit(e) {
     e.preventDefault();
     const amount = parseDecimal(v.openingBalance) ?? 0;
@@ -1051,6 +1097,7 @@ function AccountDialog({ initial, onClose, onDone }) {
         <DialogTitle>{initial ? "Editar conta" : "Nova conta"}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
+            {!initial && <DemoFill onFill={fillDemo} sx={{ mt: -1 }} />}
             <TextField label="Nome" required autoFocus value={v.name} onChange={set("name")} error={Boolean(errors.name)} helperText={errors.name ?? "Ex.: Itaú, Caixa da loja, Maquininha"} />
             <TextField select label="Tipo" value={v.kind} onChange={set("kind")}>
               {Object.entries(ACCOUNT_KINDS).map(([k, l]) => (

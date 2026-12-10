@@ -53,17 +53,22 @@ import {
   ConfirmDialog,
   DataTable,
   DateField,
+  demoDate,
+  DemoFill,
+  demoInt,
+  demoPick,
   EmptyState,
   FieldGrid,
   FormSection,
   InfoGrid,
   Loading,
-  Money,
   MobileRow,
+  Money,
   MoneyField,
   newKey,
   NoAccess,
   PageHeader,
+  ProductPicker,
   QtyField,
   reloadOptions,
   Section,
@@ -75,7 +80,6 @@ import {
   useApi,
   useOptions,
   useToast,
-  ProductPicker,
 } from "./ui";
 
 function PurchaseList() {
@@ -212,6 +216,21 @@ function PurchaseForm({ initial }) {
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
   const setItem = (key, patch) => setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch } : i)));
 
+  const fillDemo = () => {
+    const sup = demoPick((options?.suppliers ?? []).filter((x) => x.status !== "bloqueado"));
+    const pool = [...products].sort(() => Math.random() - 0.5).slice(0, demoInt(2, 4));
+    setV((x) => ({ ...x, supplierId: sup?.id ?? x.supplierId, expectedDate: demoDate(demoInt(1, 4)), freight: demoPick(["", "25,00", "40,00"]), invoiceNumber: String(demoInt(10000, 99999)), notes: "Pedido de teste da conta de demonstração." }));
+    setItems(
+      pool.map((p) => {
+        const usePack = p.purchaseUnit && p.purchaseUnit !== p.unit;
+        const factor = usePack ? Number(p.conversionFactor) : 1;
+        const cost = Number(p.lastCost ?? p.avgCost) || demoInt(8, 60);
+        return { key: newKey(), productId: p.id, qty: String(demoInt(1, 6)), factor, unitLabel: usePack ? p.purchaseUnit : p.unit, unitPrice: moneyInput(cost * factor) };
+      }),
+    );
+    setErrors({});
+  };
+
   function chooseProduct(key, productId) {
     const p = productOf(productId);
     const usePack = p?.purchaseUnit && p.purchaseUnit !== p.unit;
@@ -254,6 +273,7 @@ function PurchaseForm({ initial }) {
       <PageHeader title={o ? `Editar rascunho #${o.number}` : "Nova compra"} />
       <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
+        {!o && <DemoFill onFill={fillDemo} />}
         <FormSection title="Pedido">
           <FieldGrid columns={3}>
             <TextField select label="Fornecedor" required value={v.supplierId} onChange={set("supplierId")} error={Boolean(errors.supplierId)} helperText={errors.supplierId}>

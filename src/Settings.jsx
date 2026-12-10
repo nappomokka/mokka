@@ -57,7 +57,7 @@ import {
   SEGMENTS,
   TAX_REGIMES,
 } from "./shared";
-import { ConfirmDialog, EmptyState, FieldGrid, FormSection, BrandSquare, HexColorPicker, Loading, NoAccess, PageHeader, shrink, SubmitButton, useAction, useApi, useToast } from "./ui";
+import { BrandSquare, ConfirmDialog, DemoFill, demoInt, demoPick, EmptyState, FieldGrid, FormSection, HexColorPicker, Loading, NoAccess, PageHeader, shrink, SubmitButton, useAction, useApi, useToast } from "./ui";
 import { BRAND_DEFAULTS, contrastOn, isHex, mix } from "./theme";
 
 /* ================================================================== */
@@ -397,6 +397,11 @@ function InviteDialog({ onClose, preset, onCreated }) {
   const [pending, setPending] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const fillDemo = () => {
+    setEmail(`${demoPick(["ana", "joao", "carla", "pedro", "lucas", "bia"])}.${demoInt(10, 99)}@demo.casamare.com.br`);
+    setRole(demoPick(["gerente", "financeiro", "estoque"]));
+    setFields({});
+  };
   async function submit(e) {
     e.preventDefault();
     setPending(true);
@@ -456,6 +461,7 @@ function InviteDialog({ onClose, preset, onCreated }) {
           <DialogTitle>Convidar para a equipe</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ pt: 1 }}>
+              <DemoFill onFill={fillDemo} sx={{ mt: -1 }} />
               {error && <Alert severity="error">{error}</Alert>}
               <TextField
                 label="E-mail da pessoa"
@@ -806,6 +812,11 @@ function CategoryDialog({ kind, editing, all, onClose, onSaved }) {
   const lines = dreLinesFor(kind);
   const hasChildren = editing ? all.some((c) => c.parentId === editing.id) : false;
 
+  const fillDemo = () => {
+    setName(demoPick(kind === "receita" ? ["Eventos privados", "Vale-presente", "Cursos e oficinas"] : kind === "despesa" ? ["Dedetização", "Música ao vivo", "Uniformes"] : kind === "produto" ? ["Frutos do mar", "Cafés especiais", "Descartáveis"] : ["Peixaria", "Cafeteria", "Gráfica"]) + ` ${demoInt(2, 99)}`);
+    if (lines.length) setDreLine(demoPick(lines.filter((l) => l.id !== "cmv")).id);
+    setFields({});
+  };
   async function submit(e) {
     e.preventDefault();
     setPending(true);
@@ -828,6 +839,7 @@ function CategoryDialog({ kind, editing, all, onClose, onSaved }) {
         <DialogTitle>{editing ? "Editar categoria" : `Nova categoria de ${CATEGORY_KIND_LABELS[kind].toLowerCase()}`}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
+            {!editing && <DemoFill onFill={fillDemo} sx={{ mt: -1 }} />}
             {error && <Alert severity="error">{error}</Alert>}
             <TextField label="Nome" required autoFocus value={name} onChange={(e) => setName(e.target.value)} error={Boolean(fields.name)} helperText={fields.name} />
             {!hasChildren && (
