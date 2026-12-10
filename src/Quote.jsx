@@ -160,7 +160,7 @@ function CatalogDialog({ onClose, onDone }) {
             <Tab value="texto" label="Colar texto" disabled={pending} />
           </Tabs>
           {tab === "arquivo" ? (
-            <Box component="label" sx={{ display: "block", border: 2, borderStyle: "dashed", borderColor: "divider", borderRadius: "14px", p: 3, textAlign: "center", cursor: pending ? "default" : "pointer" }}>
+            <Box component="label" sx={{ display: "block", border: 2, borderStyle: "dashed", borderColor: "divider", borderRadius: "10.5px", p: 3, textAlign: "center", cursor: pending ? "default" : "pointer" }}>
               <input
                 hidden
                 multiple
@@ -184,7 +184,7 @@ function CatalogDialog({ onClose, onDone }) {
           {files.length > 0 && (
             <Stack spacing={1}>
               {files.map((f) => (
-                <Stack key={f.key} direction="row" spacing={1.5} sx={{ alignItems: "flex-start", border: 1, borderColor: "divider", borderRadius: "12px", px: 1.5, py: 1 }}>
+                <Stack key={f.key} direction="row" spacing={1.5} sx={{ alignItems: "flex-start", border: 1, borderColor: "divider", borderRadius: "9px", px: 1.5, py: 1 }}>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Typography noWrap sx={{ fontWeight: 600, fontSize: 14.5 }}>
                       {f.file.name}
@@ -509,7 +509,7 @@ function Result({ result, onOrders, ordering }) {
         >
           <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
             {result.orders.map((g) => (
-              <Box key={g.supplierId} sx={{ border: 1, borderColor: "divider", borderRadius: "14px", p: 2 }}>
+              <Box key={g.supplierId} sx={{ border: 1, borderColor: "divider", borderRadius: "10.5px", p: 2 }}>
                 <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline", gap: 1 }}>
                   <Typography sx={{ fontWeight: 650 }}>{g.supplierName}</Typography>
                   <Typography sx={{ fontWeight: 650, whiteSpace: "nowrap" }}>{formatMoney(g.total)}</Typography>

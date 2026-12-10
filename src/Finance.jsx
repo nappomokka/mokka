@@ -937,8 +937,8 @@ function CashflowTab({ today }) {
                 <YAxis tickFormatter={axisMoney} tick={{ fontSize: 11 }} width={44} />
                 <Tooltip formatter={(v) => (v === null || v === undefined ? "—" : formatMoney(Math.abs(v)))} />
                 <Legend />
-                <Bar dataKey="Entradas" fill="#2e7d5b" radius={[4, 4, 0, 0]} maxBarSize={18} />
-                <Bar dataKey="Saídas" fill="#c0504d" radius={[0, 0, 4, 4]} maxBarSize={18} />
+                <Bar dataKey="Entradas" fill="#2e7d5b" radius={[3, 3, 0, 0]} maxBarSize={18} />
+                <Bar dataKey="Saídas" fill="#c0504d" radius={[0, 0, 3, 3]} maxBarSize={18} />
                 <Line dataKey="Realizado" stroke="var(--mui-palette-primary-main)" strokeWidth={2.5} dot={false} connectNulls={false} />
                 <Line dataKey="Projetado" stroke="var(--mui-palette-primary-main)" strokeDasharray="6 4" strokeWidth={2} dot={false} connectNulls={false} />
               </ComposedChart>

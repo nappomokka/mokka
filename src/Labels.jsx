@@ -244,7 +244,7 @@ export function Labels() {
                 bgcolor: "#fff",
                 color: "#000",
                 border: "1px dashed #bbb",
-                borderRadius: "2mm",
+                borderRadius: "1.5mm",
                 p: "2mm",
                 display: "flex",
                 flexDirection: "column",

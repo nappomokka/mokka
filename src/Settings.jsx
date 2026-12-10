@@ -1056,7 +1056,7 @@ function ColorField({ label, description, value, onChange, presets, autoValue, d
           aria-label={`Escolher ${label.toLowerCase()}`}
           disabled={disabled}
           onClick={() => setOpen(true)}
-          sx={{ width: 52, height: 52, borderRadius: "14px", bgcolor: shown, border: 1, borderColor: "divider", flexShrink: 0 }}
+          sx={{ width: 52, height: 52, borderRadius: "10.5px", bgcolor: shown, border: 1, borderColor: "divider", flexShrink: 0 }}
         />
         <Popover
           open={open}
@@ -1160,7 +1160,7 @@ function LogoUpload({ src, background, disabled, onDone }) {
   }
   return (
     <Stack direction={{ xs: "column", sm: "row" }} spacing={2.5} sx={{ alignItems: { sm: "center" } }}>
-      <Box sx={{ width: { xs: "100%", sm: 180 }, height: 140, borderRadius: "17px", bgcolor: background, border: 1, borderColor: "divider", display: "grid", placeItems: "center", flexShrink: 0 }}>
+      <Box sx={{ width: { xs: "100%", sm: 180 }, height: 140, borderRadius: "12.8px", bgcolor: background, border: 1, borderColor: "divider", display: "grid", placeItems: "center", flexShrink: 0 }}>
         <BrandSquare src={src} alt="Logo da empresa" size={96} />
       </Box>
       <Stack spacing={1}>
@@ -1211,24 +1211,24 @@ function LogoUpload({ src, background, disabled, onDone }) {
 function BrandPreview({ primary, background, logoUrl }) {
   const on = contrastOn(primary);
   return (
-    <Box sx={{ borderRadius: "17px", bgcolor: background, border: 1, borderColor: "divider", p: { xs: 2, sm: 2.5 }, color: "#111a1c" }}>
+    <Box sx={{ borderRadius: "12.8px", bgcolor: background, border: 1, borderColor: "divider", p: { xs: 2, sm: 2.5 }, color: "#111a1c" }}>
       <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", justifyContent: "space-between" }}>
         <BrandSquare src={logoUrl} alt="" size={40} />
         <Box sx={{ width: 36, height: 36, borderRadius: "50%", bgcolor: primary, color: on, display: "grid", placeItems: "center", fontSize: 22, lineHeight: 1 }}>+</Box>
       </Stack>
       <Stack direction="row" sx={{ mt: 2.5, gap: 1.5, flexWrap: "wrap" }}>
         {["Este mês", "Mês passado", "Ano"].map((t, i) => (
-          <Box key={t} sx={{ px: 2, py: 0.75, borderRadius: "13px", fontSize: 14, whiteSpace: "nowrap", bgcolor: i === 0 ? primary : "#ffffff", color: i === 0 ? on : "#111a1c", border: 1, borderColor: i === 0 ? primary : "rgba(17,26,28,.12)" }}>
+          <Box key={t} sx={{ px: 2, py: 0.75, borderRadius: "9.8px", fontSize: 14, whiteSpace: "nowrap", bgcolor: i === 0 ? primary : "#ffffff", color: i === 0 ? on : "#111a1c", border: 1, borderColor: i === 0 ? primary : "rgba(17,26,28,.12)" }}>
             {t}
           </Box>
         ))}
       </Stack>
-      <Box sx={{ mt: 2, bgcolor: "#ffffff", borderRadius: "14px", p: 2 }}>
+      <Box sx={{ mt: 2, bgcolor: "#ffffff", borderRadius: "10.5px", p: 2 }}>
         <Typography sx={{ fontSize: 13.5, color: "#5f6b73" }}>Receita bruta</Typography>
         <Typography sx={{ fontSize: 22, fontWeight: 600, whiteSpace: "nowrap" }}>R$ 78.135,77</Typography>
         <Stack direction="row" sx={{ mt: 1.5, gap: 1.5, flexWrap: "wrap" }}>
-          <Box sx={{ px: 2, py: 0.75, borderRadius: "12px", fontSize: 14, bgcolor: primary, color: on }}>Salvar</Box>
-          <Box sx={{ px: 2, py: 0.75, borderRadius: "12px", fontSize: 14, color: luminanceText(primary), border: 1, borderColor: "rgba(17,26,28,.12)" }}>Ver detalhes</Box>
+          <Box sx={{ px: 2, py: 0.75, borderRadius: "9px", fontSize: 14, bgcolor: primary, color: on }}>Salvar</Box>
+          <Box sx={{ px: 2, py: 0.75, borderRadius: "9px", fontSize: 14, color: luminanceText(primary), border: 1, borderColor: "rgba(17,26,28,.12)" }}>Ver detalhes</Box>
         </Stack>
       </Box>
     </Box>

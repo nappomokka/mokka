@@ -275,7 +275,7 @@ function NavList({ items, pathname, onNavigate }) {
 function Wordmark() {
   const { me } = useSession();
   return (
-    <ButtonBase component={Link} to="/inicio" aria-label={`${me.company.tradeName}, início`} sx={{ borderRadius: "24%", flexShrink: 0 }}>
+    <ButtonBase component={Link} to="/inicio" aria-label={`${me.company.tradeName}, início`} sx={{ borderRadius: "18%", flexShrink: 0 }}>
       <BrandSquare src={me.company.logoUrl} alt={me.company.tradeName} size={{ xs: 40, sm: 48, md: 67 }} />
     </ButtonBase>
   );
@@ -419,7 +419,7 @@ function AppShell({ children }) {
         className="no-print"
         sx={{ display: { xs: "block", md: "none" }, position: "fixed", left: 12, right: 12, bottom: "calc(12px + env(safe-area-inset-bottom))", zIndex: (t) => t.zIndex.appBar }}
       >
-        <Paper sx={{ borderRadius: "26px", border: 1, borderColor: "divider", boxShadow: "0 10px 30px rgba(15,30,40,.12)", overflow: "hidden", p: 0.75 }}>
+        <Paper sx={{ borderRadius: "19.5px", border: 1, borderColor: "divider", boxShadow: "0 10px 30px rgba(15,30,40,.12)", overflow: "hidden", p: 0.75 }}>
           <BottomNavigation showLabels value={bottomValue} sx={{ height: 62, bgcolor: "transparent", gap: 1.5 }}>
             {[...bottomItems, { key: "mais", label: "Mais" }].map((item) => {
               const active = bottomValue === item.key;
@@ -430,7 +430,7 @@ function AppShell({ children }) {
                 sx: {
                   minWidth: 0,
                   px: 0.25,
-                  borderRadius: "20px",
+                  borderRadius: "15px",
                   color: active ? "primary.contrastText" : "text.secondary",
                   bgcolor: active ? "primary.main" : "transparent",
                   "&.Mui-selected": { color: "primary.contrastText" },
@@ -454,7 +454,7 @@ function AppShell({ children }) {
         anchor="bottom"
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
-        slotProps={{ paper: { sx: { borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: "85dvh", pb: "env(safe-area-inset-bottom)" } } }}
+        slotProps={{ paper: { sx: { borderTopLeftRadius: 15, borderTopRightRadius: 15, maxHeight: "85dvh", pb: "env(safe-area-inset-bottom)" } } }}
       >
         <Box sx={{ width: 40, height: 4, borderRadius: 2, bgcolor: "divider", mx: "auto", mt: 1.5, mb: 1 }} />
         <Typography variant="h3" sx={{ px: 3, py: 1 }}>
@@ -613,7 +613,7 @@ function installEnv() {
 function InstallStep({ icon, children }) {
   return (
     <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-      <Box sx={{ width: 34, height: 34, flexShrink: 0, borderRadius: "11px", bgcolor: "action.hover", display: "grid", placeItems: "center", color: "text.primary" }}>{icon}</Box>
+      <Box sx={{ width: 34, height: 34, flexShrink: 0, borderRadius: "8.2px", bgcolor: "action.hover", display: "grid", placeItems: "center", color: "text.primary" }}>{icon}</Box>
       <Typography sx={{ fontSize: 14.5 }}>{children}</Typography>
     </Stack>
   );
@@ -671,14 +671,14 @@ function InstallBanner() {
         bottom: { xs: "calc(100px + env(safe-area-inset-bottom))", md: 24 },
         width: { md: 380 },
         p: 2.5,
-        borderRadius: "20px",
+        borderRadius: "15px",
         border: 1,
         borderColor: "divider",
         boxShadow: "0 16px 40px rgba(15,30,40,.18)",
       }}
     >
       <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start" }}>
-        <Box component="img" src="/icon-192.png" alt="" sx={{ width: 48, height: 48, borderRadius: "12px", flexShrink: 0 }} />
+        <Box component="img" src="/icon-192.png" alt="" sx={{ width: 48, height: 48, borderRadius: "9px", flexShrink: 0 }} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography sx={{ fontWeight: 600, fontSize: 16.5 }}>Instale o Mokka no celular</Typography>
           <Typography color="text.secondary" sx={{ fontSize: 14, mt: 0.25 }}>
@@ -723,7 +723,7 @@ function UserMenu() {
   const user = me.user;
   return (
     <>
-      <ButtonBase aria-label="Menu do perfil" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: "18px", gap: 1.25, pl: 0.5, pr: { xs: 0.5, xl: 1 }, py: 0.5, textAlign: "left" }}>
+      <ButtonBase aria-label="Menu do perfil" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: "13.5px", gap: 1.25, pl: 0.5, pr: { xs: 0.5, xl: 1 }, py: 0.5, textAlign: "left" }}>
         <Avatar src={user.image ?? undefined} sx={{ width: { xs: 36, md: 50 }, height: { xs: 36, md: 50 }, fontSize: 17, bgcolor: "secondary.main" }}>
           {initials(user.name)}
         </Avatar>
@@ -906,12 +906,12 @@ function HeaderSearch({ role, inputRef }) {
                 <CircularProgress size={18} />
               </InputAdornment>
             ) : null,
-            sx: { height: 50, borderRadius: "25px", bgcolor: "background.paper", pl: 2 },
+            sx: { height: 50, borderRadius: "18.8px", bgcolor: "background.paper", pl: 2 },
           },
         }}
       />
       <Popper open={show} anchorEl={anchor.current} placement="bottom-start" sx={{ zIndex: (t) => t.zIndex.modal, width: anchor.current?.offsetWidth }}>
-        <Paper id="busca-topo" role="listbox" sx={{ mt: 1, borderRadius: "17px", overflow: "hidden", boxShadow: "0 16px 40px rgba(15,30,40,.16)", border: 1, borderColor: "divider" }}>
+        <Paper id="busca-topo" role="listbox" sx={{ mt: 1, borderRadius: "12.8px", overflow: "hidden", boxShadow: "0 16px 40px rgba(15,30,40,.16)", border: 1, borderColor: "divider" }}>
           <List dense sx={{ maxHeight: 440, overflow: "auto", py: 1 }}>
             {results.map((r, i) => (
               <ListItemButton
@@ -922,7 +922,7 @@ function HeaderSearch({ role, inputRef }) {
                 onClick={() => go(r.href)}
                 role="option"
                 aria-selected={i === active}
-                sx={{ mx: 1, borderRadius: "12px", gap: 1.5 }}
+                sx={{ mx: 1, borderRadius: "9px", gap: 1.5 }}
               >
                 <ListItemText primary={r.label} secondary={r.hint} slotProps={{ primary: { noWrap: true, sx: { fontWeight: 500 } }, secondary: { noWrap: true } }} />
                 <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0, whiteSpace: "nowrap" }}>

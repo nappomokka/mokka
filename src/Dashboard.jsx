@@ -89,9 +89,9 @@ function AgendaCard({ items }) {
       </Stack>
       <ButtonBase
         onClick={(e) => setAnchor(e.currentTarget)}
-        sx={{ mt: 2, width: "100%", justifyContent: "flex-start", gap: 1.5, border: 1, borderColor: "divider", borderRadius: "17px", px: 1.25, py: 1.1, textAlign: "left" }}
+        sx={{ mt: 2, width: "100%", justifyContent: "flex-start", gap: 1.5, border: 1, borderColor: "divider", borderRadius: "12.8px", px: 1.25, py: 1.1, textAlign: "left" }}
       >
-        <Box sx={{ minWidth: 36, height: 36, px: 1, borderRadius: "13px", bgcolor: "primary.main", color: "primary.contrastText", display: "grid", placeItems: "center", fontSize: 15, fontWeight: 600 }}>{count(type)}</Box>
+        <Box sx={{ minWidth: 36, height: 36, px: 1, borderRadius: "9.8px", bgcolor: "primary.main", color: "primary.contrastText", display: "grid", placeItems: "center", fontSize: 15, fontWeight: 600 }}>{count(type)}</Box>
         <Typography sx={{ flex: 1, fontSize: 17 }}>{type === "todos" ? "Pendências" : AGENDA_TYPES[type].label}</Typography>
         <ExpandMoreRounded sx={{ mr: 1 }} />
       </ButtonBase>
@@ -111,7 +111,7 @@ function AgendaCard({ items }) {
       </Menu>
       <Stack spacing={1.5} sx={{ mt: 2 }}>
         {list.length === 0 && (
-          <Box sx={{ borderRadius: "17px", bgcolor: "background.default", p: 3, textAlign: "center" }}>
+          <Box sx={{ borderRadius: "12.8px", bgcolor: "background.default", p: 3, textAlign: "center" }}>
             <Typography color="text.secondary">Nada pendente para {day === "hoje" ? "hoje" : "amanhã"}.</Typography>
           </Box>
         )}
@@ -126,7 +126,7 @@ function AgendaCard({ items }) {
                 display: "block",
                 width: "100%",
                 textAlign: "left",
-                borderRadius: "17px",
+                borderRadius: "12.8px",
                 p: 2.25,
                 bgcolor: pastel.light,
                 "[class*='dark'] &": { bgcolor: pastel.dark },
@@ -185,7 +185,7 @@ function DonutCard({ byStatus }) {
                 </pattern>
               ))}
             </defs>
-            <Pie data={chart} dataKey="value" innerRadius="68%" outerRadius="96%" startAngle={90} endAngle={-270} stroke="none" paddingAngle={total ? 2 : 0} cornerRadius={4}>
+            <Pie data={chart} dataKey="value" innerRadius="68%" outerRadius="96%" startAngle={90} endAngle={-270} stroke="none" paddingAngle={total ? 2 : 0} cornerRadius={3}>
               {chart.map((c, i) => (
                 <Cell key={i} fill={total ? `url(#st-${DONUT[i].key})` : c.color} />
               ))}
@@ -220,7 +220,7 @@ function DonutCard({ byStatus }) {
 function ChartTooltip({ active, payload }) {
   if (!active || !payload?.length) return null;
   return (
-    <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: "10px", px: 1.5, py: 1, boxShadow: "0 8px 24px rgba(15,30,40,.10)" }}>
+    <Box sx={{ bgcolor: "background.paper", border: 1, borderColor: "divider", borderRadius: "7.5px", px: 1.5, py: 1, boxShadow: "0 8px 24px rgba(15,30,40,.10)" }}>
       {payload.map((p) => (
         <Stack key={p.dataKey} direction="row" spacing={1} sx={{ alignItems: "center" }}>
           <Dot color={p.stroke} />
@@ -300,8 +300,8 @@ function StatusBarsCard({ byStatus }) {
                   {formatMoney(s.amount)}
                 </Typography>
               </Stack>
-              <Box sx={{ height: 30, borderRadius: "10px", bgcolor: "rgba(17,26,28,.07)", overflow: "hidden" }}>
-                <Box sx={{ height: "100%", width: `${pct}%`, borderRadius: "10px", background: stripes(b.color), transition: "width .4s" }} />
+              <Box sx={{ height: 30, borderRadius: "7.5px", bgcolor: "rgba(17,26,28,.07)", overflow: "hidden" }}>
+                <Box sx={{ height: "100%", width: `${pct}%`, borderRadius: "7.5px", background: stripes(b.color), transition: "width .4s" }} />
               </Box>
             </Box>
           );
@@ -323,7 +323,7 @@ function TasksCard() {
       ) : (
         <Stack divider={<Box sx={{ borderTop: 1, borderColor: "divider" }} />}>
           {tasks.slice(0, 5).map((t) => (
-            <ButtonBase key={t.id} component={Link} to={`/tarefas/${t.id}`} sx={{ display: "flex", justifyContent: "space-between", gap: 2, py: 1.25, textAlign: "left", color: "inherit", borderRadius: "8px" }}>
+            <ButtonBase key={t.id} component={Link} to={`/tarefas/${t.id}`} sx={{ display: "flex", justifyContent: "space-between", gap: 2, py: 1.25, textAlign: "left", color: "inherit", borderRadius: "6px" }}>
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontWeight: 600 }}>{t.title}</Typography>
                 <Typography variant="body2" color="text.secondary">
@@ -358,7 +358,7 @@ function StockAlertsCard({ stock }) {
       <Stack spacing={1.5} sx={{ mt: 1 }}>
         {items.length === 0 && <Typography color="text.secondary">Nada abaixo do mínimo nem perto de vencer.</Typography>}
         {items.slice(0, 5).map((it, i) => (
-          <Box key={it.key} sx={{ border: 1, borderColor: "divider", borderRadius: "17px", p: 2 }}>
+          <Box key={it.key} sx={{ border: 1, borderColor: "divider", borderRadius: "12.8px", p: 2 }}>
             <Stack direction="row" spacing={1.75}>
               <Avatar sx={{ width: 48, height: 48, bgcolor: AVATAR_COLORS[i % AVATAR_COLORS.length], color: "#1d2a2c", fontSize: 16, fontWeight: 600 }}>
                 {initials(it.name) || <Inventory2Rounded />}

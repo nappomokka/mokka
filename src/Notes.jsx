@@ -106,7 +106,7 @@ export function NotesPanel({ entity, id, title = "Comentários", hideSpecial = f
             <Avatar src={c.image ?? undefined} sx={{ width: 32, height: 32, fontSize: 13, bgcolor: "secondary.main" }}>
               {initials(c.name)}
             </Avatar>
-            <Box sx={{ flex: 1, minWidth: 0, bgcolor: "action.hover", borderRadius: "11px", px: 1.5, py: 1 }}>
+            <Box sx={{ flex: 1, minWidth: 0, bgcolor: "action.hover", borderRadius: "8.2px", px: 1.5, py: 1 }}>
               <Stack direction="row" spacing={1} sx={{ alignItems: "baseline", justifyContent: "space-between" }}>
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   {c.name}

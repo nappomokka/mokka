@@ -119,7 +119,7 @@ export function AssistantDrawer({ open, onClose }) {
   }
 
   return (
-    <Drawer anchor="right" open={open} onClose={onClose} slotProps={{ paper: { sx: { width: { xs: "100%", sm: 480 }, borderTopLeftRadius: { sm: 20 }, borderBottomLeftRadius: { sm: 20 } } } }}>
+    <Drawer anchor="right" open={open} onClose={onClose} slotProps={{ paper: { sx: { width: { xs: "100%", sm: 480 }, borderTopLeftRadius: { sm: 15 }, borderBottomLeftRadius: { sm: 15 } } } }}>
       <Stack sx={{ height: "100%" }}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", px: 2, pt: "calc(12px + env(safe-area-inset-top))", pb: 1.5, borderBottom: 1, borderColor: "divider" }}>
           <Avatar sx={{ bgcolor: "primary.main", width: 38, height: 38 }}>
@@ -162,17 +162,17 @@ export function AssistantDrawer({ open, onClose }) {
           <Stack spacing={1.5}>
             {messages.map((m, i) =>
               m.role === "user" ? (
-                <Box key={i} sx={{ alignSelf: "flex-end", maxWidth: "85%", bgcolor: "primary.main", color: "primary.contrastText", px: 1.75, py: 1.1, borderRadius: "14px", borderBottomRightRadius: "4px" }}>
+                <Box key={i} sx={{ alignSelf: "flex-end", maxWidth: "85%", bgcolor: "primary.main", color: "primary.contrastText", px: 1.75, py: 1.1, borderRadius: "10.5px", borderBottomRightRadius: "3px" }}>
                   <Typography sx={{ whiteSpace: "pre-wrap" }}>{m.content}</Typography>
                 </Box>
               ) : (
-                <Box key={i} sx={{ alignSelf: "flex-start", maxWidth: "92%", bgcolor: "background.default", px: 1.75, py: 1.25, borderRadius: "14px", borderBottomLeftRadius: "4px" }}>
+                <Box key={i} sx={{ alignSelf: "flex-start", maxWidth: "92%", bgcolor: "background.default", px: 1.75, py: 1.25, borderRadius: "10.5px", borderBottomLeftRadius: "3px" }}>
                   <Rich text={m.content} />
                 </Box>
               ),
             )}
             {pending && (
-              <Box sx={{ alignSelf: "flex-start", bgcolor: "background.default", px: 1.75, py: 1.25, borderRadius: "14px" }}>
+              <Box sx={{ alignSelf: "flex-start", bgcolor: "background.default", px: 1.75, py: 1.25, borderRadius: "10.5px" }}>
                 <Typography color="text.secondary">Consultando os dados…</Typography>
               </Box>
             )}

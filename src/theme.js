@@ -65,7 +65,7 @@ export function makeTheme(brand) {
     },
   },
   // Cantos 30% menores que a versão anterior (12 → 8,4). Valores numéricos em sx multiplicam esta base.
-  shape: { borderRadius: 8.4 },
+  shape: { borderRadius: 6.3 },
   typography: {
     fontFamily: '"Figtree Variable", Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     h1: { fontSize: "clamp(2rem, 1.4rem + 2.4vw, 3.25rem)", fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1.08 },
@@ -87,25 +87,25 @@ export function makeTheme(brand) {
       defaultProps: { disableElevation: true },
       styleOverrides: {
         // Mesma borda de 1px em todas as variantes: trocar de contido para contorno não muda a largura (sem pulo no menu).
-        root: { borderRadius: 15, padding: "5px 20px", minHeight: 42, whiteSpace: "nowrap", flexShrink: 0, border: "1px solid transparent" },
-        sizeSmall: { minHeight: 34, padding: "3px 14px", borderRadius: 12 },
+        root: { borderRadius: 11.2, padding: "5px 20px", minHeight: 42, whiteSpace: "nowrap", flexShrink: 0, border: "1px solid transparent" },
+        sizeSmall: { minHeight: 34, padding: "3px 14px", borderRadius: 9 },
         contained: { borderColor: "transparent" },
         outlined: { borderColor: "var(--mui-palette-divider)", color: "var(--mui-palette-text-primary)", backgroundColor: "var(--mui-palette-background-paper)" },
         text: { paddingInline: 14 },
-        sizeLarge: { borderRadius: 17 },
+        sizeLarge: { borderRadius: 12.8 },
       },
     },
     MuiIconButton: { styleOverrides: { root: { borderRadius: 999 } } },
-    MuiFab: { styleOverrides: { root: { borderRadius: 18, boxShadow: "none" } } },
+    MuiFab: { styleOverrides: { root: { borderRadius: 13.5, boxShadow: "none" } } },
     MuiPaper: {
       defaultProps: { elevation: 0 },
       styleOverrides: { root: { backgroundImage: "none" } },
     },
     MuiCard: {
       defaultProps: { variant: "outlined" },
-      styleOverrides: { root: { borderRadius: 20, borderColor: "rgba(17, 26, 28, 0.06)" } },
+      styleOverrides: { root: { borderRadius: 15, borderColor: "rgba(17, 26, 28, 0.06)" } },
     },
-    MuiDialog: { styleOverrides: { paper: { borderRadius: 20 } } },
+    MuiDialog: { styleOverrides: { paper: { borderRadius: 15 } } },
     // Botões do rodapé nunca quebram o texto: se não couberem lado a lado, descem para a linha de baixo.
     MuiDialogActions: {
       styleOverrides: {
@@ -118,14 +118,14 @@ export function makeTheme(brand) {
       },
     },
     MuiDialogTitle: { styleOverrides: { root: { fontSize: "1.35rem", fontWeight: 500, paddingTop: 22 } } },
-    MuiMenu: { styleOverrides: { paper: { borderRadius: 14, marginTop: 6, boxShadow: "0 12px 40px rgba(15, 30, 40, 0.12)" } } },
-    MuiPopover: { styleOverrides: { paper: { borderRadius: 17, boxShadow: "0 12px 40px rgba(15, 30, 40, 0.12)" } } },
-    MuiChip: { styleOverrides: { root: { borderRadius: 11, fontWeight: 500 }, sizeSmall: { borderRadius: 9 } } },
+    MuiMenu: { styleOverrides: { paper: { borderRadius: 10.5, marginTop: 6, boxShadow: "0 12px 40px rgba(15, 30, 40, 0.12)" } } },
+    MuiPopover: { styleOverrides: { paper: { borderRadius: 12.8, boxShadow: "0 12px 40px rgba(15, 30, 40, 0.12)" } } },
+    MuiChip: { styleOverrides: { root: { borderRadius: 8.2, fontWeight: 500 }, sizeSmall: { borderRadius: 6.8 } } },
     MuiTextField: { defaultProps: { fullWidth: true } },
     MuiFormControl: { defaultProps: { fullWidth: true } },
     MuiOutlinedInput: {
       styleOverrides: {
-        root: { borderRadius: 11, backgroundColor: "var(--mui-palette-background-paper)" },
+        root: { borderRadius: 8.2, backgroundColor: "var(--mui-palette-background-paper)" },
         notchedOutline: { borderColor: "rgba(17, 26, 28, 0.12)" },
       },
     },
@@ -145,9 +145,9 @@ export function makeTheme(brand) {
         inputRoot: { paddingRight: "76px !important" },
         endAdornment: { right: "14px !important" },
         popupIndicator: { color: "var(--mui-palette-text-secondary)" },
-        paper: { borderRadius: 11, marginTop: 6, boxShadow: "0 12px 32px rgba(15,30,40,.14)" },
+        paper: { borderRadius: 8.2, marginTop: 6, boxShadow: "0 12px 32px rgba(15,30,40,.14)" },
         listbox: { padding: 6, maxHeight: "min(50vh, 360px)" },
-        option: { borderRadius: 7, minHeight: "44px !important" },
+        option: { borderRadius: 5.2, minHeight: "44px !important" },
       },
     },
     MuiNativeSelect: {
@@ -163,7 +163,7 @@ export function makeTheme(brand) {
         root: { minHeight: 0, borderBottom: "0 !important" },
         indicator: { display: "none" },
         list: { gap: 12 },
-        scrollButtons: { borderRadius: 15 },
+        scrollButtons: { borderRadius: 11.2 },
       },
     },
     MuiTab: {
@@ -174,7 +174,7 @@ export function makeTheme(brand) {
           fontSize: "0.95rem",
           minHeight: 42,
           paddingInline: 18,
-          borderRadius: 15,
+          borderRadius: 11.2,
           border: "1px solid var(--mui-palette-divider)",
           backgroundColor: "var(--mui-palette-background-paper)",
           color: "var(--mui-palette-text-primary)",
@@ -188,8 +188,8 @@ export function makeTheme(brand) {
     },
     MuiToggleButtonGroup: {
       styleOverrides: {
-        root: { gap: 12, borderRadius: 13 },
-        grouped: { border: "1px solid var(--mui-palette-divider) !important", borderRadius: "13px !important", margin: "0 !important" },
+        root: { gap: 12, borderRadius: 9.8 },
+        grouped: { border: "1px solid var(--mui-palette-divider) !important", borderRadius: "9.8px !important", margin: "0 !important" },
       },
     },
     MuiToggleButton: {
@@ -207,12 +207,12 @@ export function makeTheme(brand) {
         },
       },
     },
-    MuiListItemButton: { styleOverrides: { root: { borderRadius: 17 } } },
-    MuiTooltip: { defaultProps: { arrow: true }, styleOverrides: { tooltip: { borderRadius: 7, fontSize: 13, backgroundColor: tooltipBg } } },
-    MuiAlert: { styleOverrides: { root: { borderRadius: 14 } } },
+    MuiListItemButton: { styleOverrides: { root: { borderRadius: 12.8 } } },
+    MuiTooltip: { defaultProps: { arrow: true }, styleOverrides: { tooltip: { borderRadius: 5.2, fontSize: 13, backgroundColor: tooltipBg } } },
+    MuiAlert: { styleOverrides: { root: { borderRadius: 10.5 } } },
     MuiLinearProgress: { styleOverrides: { root: { borderRadius: 999 }, bar: { borderRadius: 999 } } },
     MuiTableCell: { styleOverrides: { root: { borderColor: "var(--mui-palette-divider)" }, head: { fontSize: "0.85rem" } } },
-    MuiSnackbarContent: { styleOverrides: { root: { borderRadius: 15 } } },
+    MuiSnackbarContent: { styleOverrides: { root: { borderRadius: 11.2 } } },
   },
 });
 }

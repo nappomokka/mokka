@@ -346,7 +346,7 @@ export function BrandSquare({ src, size = 48, alt = "Logo", sx }) {
           width: size,
           height: size,
           flexShrink: 0,
-          borderRadius: "24%",
+          borderRadius: "18%",
           objectFit: src ? "contain" : "cover",
           ...(src ? { bgcolor: "background.paper", border: 1, borderColor: "divider" } : {}),
         },
@@ -423,7 +423,7 @@ export function HexColorPicker({ value, onChange }) {
         sx={{
           position: "relative",
           height: 160,
-          borderRadius: "12px",
+          borderRadius: "9px",
           cursor: "crosshair",
           touchAction: "none",
           bgcolor: hsvToHex({ h: hsv.h, s: 1, v: 1 }),
@@ -440,7 +440,7 @@ export function HexColorPicker({ value, onChange }) {
         <Box sx={{ ...knob, left: `${(hsv.h / 360) * 100}%`, top: "50%", bgcolor: hsvToHex({ h: hsv.h, s: 1, v: 1 }) }} />
       </Box>
       <Stack direction="row" spacing={1.5} sx={{ mt: 2, alignItems: "center" }}>
-        <Box sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: "11px", bgcolor: current, border: 1, borderColor: "divider" }} />
+        <Box sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: "8.2px", bgcolor: current, border: 1, borderColor: "divider" }} />
         <TextField
           label="HEX"
           size="small"

@@ -266,7 +266,7 @@ function NoteCard({ entry, onRemove }) {
                 const p = preview.items[index];
                 const d = decisions[index] ?? {};
                 return (
-                  <Box key={index} sx={{ border: 1, borderColor: "divider", borderRadius: "14px", p: 1.75 }}>
+                  <Box key={index} sx={{ border: 1, borderColor: "divider", borderRadius: "10.5px", p: 1.75 }}>
                     <Stack direction={{ xs: "column", md: "row" }} spacing={1} sx={{ justifyContent: "space-between" }}>
                       <Box sx={{ minWidth: 0 }}>
                         <Typography sx={{ fontWeight: 600 }}>{it.name}</Typography>
