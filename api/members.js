@@ -1,7 +1,7 @@
 // Equipe: membros, convites e funções.
 //   GET  /api/members?action=list | invite-info&token= | pending
-//   POST /api/members?action=invite | revoke | update | remove | accept | block | unblock | delete-account
-import { getContext, getUser, hashToken, newToken, requireUser } from "./_lib/auth.js";
+//   POST /api/members?action=invite | revoke | update | remove | accept | block | unblock | delete-account | change-email
+import { getContext, getUser, hashToken, newToken, rateLimit, requireUser, verifyPassword } from "./_lib/auth.js";
 import { audit, one, query, tx } from "./_lib/db.js";
 import { isEmailConfigured, requireEmailVerification, sendActionEmail } from "./_lib/email.js";
 import { fileUrl, HttpError, json, notFoundAction, originOf, readJson, requireUuid, route } from "./_lib/http.js";
@@ -174,6 +174,55 @@ export const { GET, POST } = route({
         await audit(db, ctx, "revoke", "invitation", id);
       });
       return json({ ok: true, message: "Convite cancelado." });
+    }
+
+    // Admin: troca o e-mail de login (o próprio ou o de alguém da equipe). Pede a senha do administrador.
+    if (action === "change-email") {
+      if (ctx.role !== "proprietario") throw new HttpError(403, "Só o administrador pode trocar e-mails de login.");
+      const id = requireUuid(body.id, "Membro");
+      const email = emailSchema.safeParse(body.email ?? "");
+      if (!email.success) throw new HttpError(400, "E-mail inválido.", { fields: { email: "E-mail inválido" } });
+      await rateLimit(`email-change:${ctx.userId}`, 10, 15);
+      const admin = await one("select password_hash from users where id = $1", [ctx.userId]);
+      if (!admin?.password_hash || !(await verifyPassword(String(body.password ?? ""), admin.password_hash))) {
+        throw new HttpError(400, "Senha incorreta.", { fields: { password: "Senha incorreta" } });
+      }
+      const result = await tx(async (db) => {
+        const target = await db.one(
+          "select m.user_id, u.name, u.email from memberships m join users u on u.id = m.user_id where m.id = $1 and m.company_id = $2 for update of u",
+          [id, ctx.companyId],
+        );
+        if (!target) throw new HttpError(404, "Conta não encontrada.");
+        const newEmail = email.data;
+        if (newEmail.toLowerCase() === target.email.toLowerCase()) throw new HttpError(400, "Esse já é o e-mail de login.", { fields: { email: "É o mesmo e-mail" } });
+        // Quem também usa outra empresa (que você não administra) troca o próprio e-mail.
+        if (target.user_id !== ctx.userId) {
+          const other = await db.one(
+            `select count(*)::int as n from memberships m
+              where m.user_id = $1 and m.company_id <> $2
+                and not exists (select 1 from memberships a where a.company_id = m.company_id and a.user_id = $3 and a.role = 'proprietario' and a.status = 'active')`,
+            [target.user_id, ctx.companyId, ctx.userId],
+          );
+          if (other.n > 0) throw new HttpError(403, `${target.name} também usa outra empresa no sistema. Só a própria pessoa pode trocar o e-mail.`);
+        }
+        const taken = await db.one("select 1 as x from users where lower(email) = lower($1) and id <> $2", [newEmail, target.user_id]);
+        if (taken) throw new HttpError(409, "Já existe uma conta com esse e-mail.", { fields: { email: "E-mail já usado" } });
+        await db.query("update users set email = $2, email_verified = true, updated_at = now() where id = $1", [target.user_id, newEmail]);
+        // Convites e links de senha antigos deixam de valer; a pessoa continua logada nos aparelhos atuais.
+        await db.query("delete from auth_tokens where user_id = $1", [target.user_id]);
+        await audit(db, ctx, "update", "account_email", target.user_id, { from: target.email, to: newEmail });
+        return { ...target, newEmail };
+      });
+      // Avisa o e-mail antigo (segurança), se o envio de e-mail estiver configurado.
+      await sendActionEmail({
+        to: result.email,
+        subject: "Seu e-mail de login foi alterado",
+        title: "E-mail de login alterado",
+        body: `O e-mail de login da sua conta foi trocado para ${result.newEmail}${result.user_id === ctx.userId ? "" : " pelo administrador da empresa"}. Se você não reconhece essa mudança, fale com o administrador.`,
+        cta: "Entrar",
+        url: `${originOf(request)}/entrar`,
+      }).catch(() => {});
+      return json({ ok: true, message: `E-mail de ${result.name} trocado para ${result.newEmail}. O próximo login já usa o novo e-mail.` });
     }
 
     // Admin: bloquear (sem login), desbloquear e excluir a conta da pessoa.

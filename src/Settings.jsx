@@ -513,9 +513,64 @@ function InviteDialog({ onClose, preset, onCreated }) {
   );
 }
 
-function MemberActions({ member, onChanged }) {
+/** Admin troca o e-mail de login (o próprio ou o de alguém da equipe), confirmando com a própria senha. */
+function ChangeEmailDialog({ member, onClose, onChanged }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [pending, setPending] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState(null);
+  const toast = useToast();
+  const { refresh } = useSession();
+  async function submit(e) {
+    e.preventDefault();
+    setPending(true);
+    setError(null);
+    setErrors({});
+    try {
+      const res = await api("/api/members?action=change-email", { body: { id: member.id, email, password } });
+      toast({ message: res.message });
+      onChanged();
+      if (member.isMe) refresh();
+      onClose();
+    } catch (err) {
+      setErrors(err.fields ?? {});
+      if (!err.fields) setError(err.message);
+    }
+    setPending(false);
+  }
+  return (
+    <Dialog open onClose={pending ? undefined : onClose} fullWidth maxWidth="xs" component="form" onSubmit={submit}>
+      <DialogTitle>Trocar e-mail de login</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          <Typography color="text.secondary">
+            {member.isMe ? "Seu e-mail atual" : `E-mail atual de ${member.name}`}: <b>{member.email}</b>
+          </Typography>
+          <TextField label="Novo e-mail" type="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} error={Boolean(errors.email)} helperText={errors.email} autoComplete="off" />
+          <TextField label="Sua senha" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} error={Boolean(errors.password)} helperText={errors.password ?? "Para confirmar que é você."} autoComplete="current-password" />
+          <Typography variant="body2" color="text.secondary">
+            O próximo login já usa o novo e-mail. A senha continua a mesma{member.isMe ? "" : " e a pessoa recebe um aviso no e-mail antigo"}.
+          </Typography>
+          {error && <Alert severity="error">{error}</Alert>}
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose} disabled={pending}>
+          Cancelar
+        </Button>
+        <Button type="submit" variant="contained" disabled={pending}>
+          {pending ? "Trocando…" : "Trocar e-mail"}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function MemberActions({ member, onChanged, canEmail }) {
   const [anchor, setAnchor] = useState(null);
   const [confirm, setConfirm] = useState(null);
+  const [emailOpen, setEmailOpen] = useState(false);
   const toast = useToast();
   async function run(action, body) {
     try {
@@ -542,21 +597,25 @@ function MemberActions({ member, onChanged }) {
         <MoreVertRounded />
       </IconButton>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
-        {member.blocked ? (
+        {canEmail && <MenuItem onClick={pick(() => setEmailOpen(true))}>Trocar e-mail de login</MenuItem>}
+        {!member.isMe && (member.blocked ? (
           <MenuItem onClick={pick(() => run("unblock"))}>Desbloquear conta</MenuItem>
         ) : (
           <MenuItem onClick={pick(() => setConfirm("block"))}>Bloquear conta</MenuItem>
-        )}
-        {!member.blocked && (
+        ))}
+        {!member.isMe && !member.blocked && (
           <MenuItem onClick={pick(() => run("update", { status: member.status === "active" ? "disabled" : "active" }))}>
             {member.status === "active" ? "Pausar acesso a esta empresa" : "Reativar acesso"}
           </MenuItem>
         )}
-        <MenuItem onClick={pick(() => setConfirm("remove"))}>Remover da empresa</MenuItem>
-        <MenuItem sx={{ color: "error.main" }} onClick={pick(() => setConfirm("delete-account"))}>
-          Excluir conta
-        </MenuItem>
+        {!member.isMe && <MenuItem onClick={pick(() => setConfirm("remove"))}>Remover da empresa</MenuItem>}
+        {!member.isMe && (
+          <MenuItem sx={{ color: "error.main" }} onClick={pick(() => setConfirm("delete-account"))}>
+            Excluir conta
+          </MenuItem>
+        )}
       </Menu>
+      {emailOpen && <ChangeEmailDialog member={member} onClose={() => setEmailOpen(false)} onChanged={onChanged} />}
       <Dialog open={Boolean(c)} onClose={() => setConfirm(null)}>
         <DialogTitle>{c?.title}</DialogTitle>
         <DialogContent>
@@ -666,7 +725,7 @@ export function MembersPage() {
                     </MenuItem>
                   ))}
                 </TextField>
-                {!m.isMe ? <MemberActions member={m} onChanged={reload} /> : <Box sx={{ width: 40 }} />}
+                {!m.isMe || me.role === "proprietario" ? <MemberActions member={m} onChanged={reload} canEmail={me.role === "proprietario"} /> : <Box sx={{ width: 40 }} />}
               </Stack>
             </Stack>
           </Fragment>
