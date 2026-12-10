@@ -3,7 +3,7 @@
 //   POST /api/companies?action=update | settings | brand | switch | logo | remove-logo | demo-create | demo-remove
 import { getContext, requireUser, userCompanies } from "./_lib/auth.js";
 import { audit, one, query, tx } from "./_lib/db.js";
-import { fileUrl, HttpError, json, notFoundAction, readImage, readJson, requireUuid, route } from "./_lib/http.js";
+import { fileUrl, HttpError, imageSize, isSquare, json, notFoundAction, readImage, readJson, requireUuid, route } from "./_lib/http.js";
 import { companySchema, fieldErrors, todayISO } from "../src/shared.js";
 import { createDemo, DEMO_DOMAIN, DEMO_PASSWORD, DEMO_USERS, removeDemo } from "./_lib/demo.js";
 
@@ -113,6 +113,8 @@ export const { GET, POST } = route({
     if (action === "logo" || action === "remove-logo") {
       const ctx = await getContext(request, "empresa", "write");
       const image = action === "logo" ? await readImage(request, { svg: true }) : null;
+      // O logo aparece sempre num quadrado: só aceita imagem quadrada.
+      if (image && !isSquare(imageSize(image.data, image.mimeType))) throw new HttpError(400, "O logo precisa ser quadrado (mesma largura e altura), por exemplo 512 × 512 px.");
       await tx(async (db) => {
         const current = await db.one("select logo_file_id from companies where id = $1 for update", [ctx.companyId]);
         let newId = null;

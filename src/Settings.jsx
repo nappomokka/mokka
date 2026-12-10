@@ -57,7 +57,7 @@ import {
   SEGMENTS,
   TAX_REGIMES,
 } from "./shared";
-import { ConfirmDialog, EmptyState, FieldGrid, FormSection, HexColorPicker, Loading, NappoLogo, NoAccess, PageHeader, shrink, SubmitButton, useAction, useApi, useToast } from "./ui";
+import { ConfirmDialog, EmptyState, FieldGrid, FormSection, BrandSquare, HexColorPicker, Loading, NoAccess, PageHeader, shrink, SubmitButton, useAction, useApi, useToast } from "./ui";
 import { BRAND_DEFAULTS, contrastOn, isHex, mix } from "./theme";
 
 /* ================================================================== */
@@ -1062,7 +1062,27 @@ function ColorField({ label, description, value, onChange, presets, autoValue, d
   );
 }
 
-/** Logo da empresa em formato largo (SVG, PNG, JPG ou WEBP). */
+/** Largura e altura da imagem escolhida (SVG pelo viewBox; demais pelo navegador). */
+async function imageDimensions(file, svg) {
+  if (svg) {
+    const tag = (await file.text()).match(/<svg\b[^>]*>/i)?.[0] ?? "";
+    const vb = tag.match(/viewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i);
+    if (vb) return { width: Number(vb[1]), height: Number(vb[2]) };
+    const w = tag.match(/\bwidth\s*=\s*["']([\d.]+)/i);
+    const h = tag.match(/\bheight\s*=\s*["']([\d.]+)/i);
+    return w && h ? { width: Number(w[1]), height: Number(h[1]) } : null;
+  }
+  try {
+    const bitmap = await createImageBitmap(file);
+    const size = { width: bitmap.width, height: bitmap.height };
+    bitmap.close?.();
+    return size;
+  } catch {
+    return null;
+  }
+}
+
+/** Logo da empresa: sempre quadrado (SVG, PNG, JPG ou WEBP). */
 function LogoUpload({ src, background, disabled, onDone }) {
   const input = useRef(null);
   const [pending, setPending] = useState(false);
@@ -1081,12 +1101,8 @@ function LogoUpload({ src, background, disabled, onDone }) {
   }
   return (
     <Stack direction={{ xs: "column", sm: "row" }} spacing={2.5} sx={{ alignItems: { sm: "center" } }}>
-      <Box sx={{ width: { xs: "100%", sm: 280 }, height: 110, borderRadius: "17px", bgcolor: background, border: 1, borderColor: "divider", display: "grid", placeItems: "center", p: 2.5, flexShrink: 0 }}>
-        {src ? (
-          <Box component="img" src={src} alt="Logo da empresa" sx={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
-        ) : (
-          <NappoLogo height={44} background={background} />
-        )}
+      <Box sx={{ width: { xs: "100%", sm: 180 }, height: 140, borderRadius: "17px", bgcolor: background, border: 1, borderColor: "divider", display: "grid", placeItems: "center", flexShrink: 0 }}>
+        <BrandSquare src={src} alt="Logo da empresa" size={96} />
       </Box>
       <Stack spacing={1}>
         <Stack direction="row" spacing={1.5}>
@@ -1100,10 +1116,10 @@ function LogoUpload({ src, background, disabled, onDone }) {
           )}
         </Stack>
         <Typography variant="body2" color="text.secondary">
-          {src ? "Logo da empresa." : "Sem logo enviado, o sistema mostra o logo Nappo."}
+          {src ? "Logo da empresa." : "Sem logo enviado, o sistema mostra o ícone Mokka."}
         </Typography>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-          Recomendado: horizontal, 800 × 200 px (proporção entre 3:1 e 5:1), SVG ou PNG com fundo transparente, até 1 MB. Mínimo de 400 px de largura para ficar nítido no celular.
+          Só aceita imagem quadrada (mesma largura e altura). Recomendado: 512 × 512 px, SVG ou PNG, até 1 MB. Aparece com cantos arredondados, no mesmo formato no celular, tablet e computador.
         </Typography>
       </Stack>
       <input
@@ -1117,6 +1133,10 @@ function LogoUpload({ src, background, disabled, onDone }) {
           if (!file) return;
           run(async () => {
             const svg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+            const size = await imageDimensions(file, svg);
+            if (!size || Math.abs(size.width - size.height) > Math.max(1, size.width * 0.01)) {
+              throw new Error(size ? `O logo precisa ser quadrado. Esta imagem tem ${Math.round(size.width)} × ${Math.round(size.height)} px; use, por exemplo, 512 × 512 px.` : "Não consegui ler o tamanho da imagem. Use um SVG ou PNG quadrado.");
+            }
             const blob = svg ? file : await shrink(file, 900).catch(() => file);
             const form = new FormData();
             form.set("file", new File([blob], svg ? "logo.svg" : "logo.webp", { type: svg ? "image/svg+xml" : blob.type || file.type }));
@@ -1134,7 +1154,7 @@ function BrandPreview({ primary, background, logoUrl }) {
   return (
     <Box sx={{ borderRadius: "17px", bgcolor: background, border: 1, borderColor: "divider", p: { xs: 2, sm: 2.5 }, color: "#111a1c" }}>
       <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", justifyContent: "space-between" }}>
-        {logoUrl ? <Box component="img" src={logoUrl} alt="" sx={{ height: 30, maxWidth: 150, objectFit: "contain" }} /> : <NappoLogo height={28} background={background} />}
+        <BrandSquare src={logoUrl} alt="" size={40} />
         <Box sx={{ width: 36, height: 36, borderRadius: "50%", bgcolor: primary, color: on, display: "grid", placeItems: "center", fontSize: 22, lineHeight: 1 }}>+</Box>
       </Stack>
       <Stack direction="row" sx={{ mt: 2.5, gap: 1.5, flexWrap: "wrap" }}>
