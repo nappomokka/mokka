@@ -275,7 +275,7 @@ function Wordmark() {
   const { me } = useSession();
   return (
     <ButtonBase component={Link} to="/inicio" aria-label={`${me.company.tradeName}, início`} sx={{ borderRadius: "24%", flexShrink: 0 }}>
-      <BrandSquare src={me.company.logoUrl} alt={me.company.tradeName} size={{ xs: 40, sm: 48, md: 56 }} />
+      <BrandSquare src={me.company.logoUrl} alt={me.company.tradeName} size={{ xs: 40, sm: 48, md: 67 }} />
     </ButtonBase>
   );
 }
@@ -393,7 +393,10 @@ function AppShell({ children }) {
       >
         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", height: { xs: 68, md: 96 }, px: { xs: 2, sm: 3, md: 4 } }}>
           <Box sx={{ flex: 1, minWidth: 0, display: "flex" }}>
-            <Wordmark />
+            {/* No computador, o logo fica centralizado na mesma coluna do menu lateral. */}
+            <Box sx={{ display: "flex", justifyContent: "center", width: { md: RAIL }, flexShrink: 0 }}>
+              <Wordmark />
+            </Box>
           </Box>
           <TopPills items={topItems} pathname={pathname} />
           <Stack direction="row" spacing={1.5} sx={{ flex: { xs: "0 0 auto", md: 1 }, justifyContent: "flex-end", alignItems: "center" }}>
