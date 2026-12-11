@@ -101,6 +101,24 @@ export function loginColorVars(primary) {
   };
 }
 
+/** Logo da tela de login: horizontal limita pela altura; quadrado (ou quase) ganha mais altura para não ficar miúdo. */
+export function LoginLogo({ src, alt = "", wide, square }) {
+  const [ratio, setRatio] = useState(null);
+  const isSquare = ratio !== null && ratio < 1.6;
+  return (
+    <Box
+      component="img"
+      src={src}
+      alt={alt}
+      onLoad={(e) => {
+        const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+        if (w && h) setRatio(w / h);
+      }}
+      sx={{ display: "block", maxWidth: "100%", height: "auto", maxHeight: isSquare ? square : wide, objectFit: "contain", visibility: ratio === null ? "hidden" : "visible" }}
+    />
+  );
+}
+
 function AuthLayout({ children }) {
   const brand = useLoginBrand();
   const { mode, systemMode } = useColorScheme();
@@ -115,7 +133,7 @@ function AuthLayout({ children }) {
       <Box sx={{ my: "auto", width: "100%", maxWidth: 440, mx: "auto" }}>
         <Box sx={{ display: "flex", justifyContent: "center", mb: { xs: 5, sm: 6 } }}>
           {brand?.logoUrl ? (
-            <Box component="img" src={brand.logoUrl} alt="Logo" sx={{ display: "block", maxWidth: "100%", maxHeight: { xs: 64, sm: 88 }, objectFit: "contain" }} />
+            <LoginLogo src={brand.logoUrl} alt="Logo" wide={{ xs: 64, sm: 88 }} square={{ xs: 104, sm: 128 }} />
           ) : (
             <BrandMark height={{ xs: 44, sm: 56 }} />
           )}

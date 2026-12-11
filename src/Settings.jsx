@@ -37,7 +37,7 @@ import { Fragment, useRef, useState } from "react";
 import { Link, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { api } from "./api";
 import { useSession, useSetBrand } from "./App";
-import { loginColorVars } from "./AuthPages";
+import { LoginLogo, loginColorVars } from "./AuthPages";
 import {
   BR_STATES,
   can,
@@ -1362,9 +1362,9 @@ function LoginLogoUpload({ src, background, onDone }) {
   }
   return (
     <Stack direction={{ xs: "column", sm: "row" }} spacing={2.5} sx={{ alignItems: { sm: "center" } }}>
-      <Box sx={{ width: { xs: "100%", sm: 320 }, height: 140, borderRadius: "13px", bgcolor: background, border: 1, borderColor: "divider", display: "grid", placeItems: "center", p: 3, flexShrink: 0 }}>
+      <Box sx={{ width: { xs: "100%", sm: 320 }, height: 160, borderRadius: "13px", bgcolor: background, border: 1, borderColor: "divider", display: "flex", alignItems: "center", justifyContent: "center", p: 2.5, flexShrink: 0, overflow: "hidden", boxSizing: "border-box" }}>
         {src ? (
-          <Box component="img" src={src} alt="Logo da tela de login" sx={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
+          <LoginLogo src={src} alt="Logo da tela de login" wide={88} square={110} />
         ) : (
           <Box sx={{ width: 220, maxWidth: "100%", aspectRatio: "1047 / 190", bgcolor: LOGIN_DEFAULTS.primary, maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }} />
         )}
@@ -1384,7 +1384,7 @@ function LoginLogoUpload({ src, background, onDone }) {
           {src ? "Logo da tela de login." : "Sem logo enviado, a tela de login mostra o logo Mokka."}
         </Typography>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-          Recomendado: horizontal, 800 × 200 px, SVG ou PNG com fundo transparente, até 1 MB. Aparece centralizado acima dos campos de login.
+          Recomendado: horizontal 800 × 200 px ou quadrado 512 × 512 px, SVG ou PNG com fundo transparente, até 1 MB. O tamanho se ajusta sozinho ao formato.
         </Typography>
       </Stack>
       <input
@@ -1417,7 +1417,7 @@ function LoginPreview({ primary, background, logoUrl }) {
       <Box sx={{ width: "100%", maxWidth: 300 }}>
         <Box sx={{ display: "flex", justifyContent: "center", mb: 3 }}>
           {logoUrl ? (
-            <Box component="img" src={logoUrl} alt="" sx={{ maxWidth: "100%", maxHeight: 52, objectFit: "contain" }} />
+            <LoginLogo src={logoUrl} wide={52} square={76} />
           ) : (
             <Box sx={{ width: 170, aspectRatio: "1047 / 190", bgcolor: primary, maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }} />
           )}
