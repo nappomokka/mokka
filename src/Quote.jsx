@@ -226,7 +226,7 @@ function CatalogDialog({ onClose, onDone }) {
               ))}
             </Stack>
           )}
-          <TextField select label="Fornecedor (opcional)" value={supplierId} disabled={pending} onChange={(e) => setSupplierId(e.target.value)} helperText="Escolha só se todos os arquivos forem do mesmo fornecedor." slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
+          <TextField select value={supplierId} disabled={pending} onChange={(e) => setSupplierId(e.target.value)} helperText="Fornecedor opcional: escolha só se todos os arquivos forem do mesmo fornecedor." slotProps={{ select: { displayEmpty: true, inputProps: { "aria-label": "Fornecedor (opcional)" } } }}>
             <MenuItem value="">Identificar pelo catálogo</MenuItem>
             {suppliers.map((s) => (
               <MenuItem key={s.id} value={s.id}>

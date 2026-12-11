@@ -122,7 +122,25 @@ export function makeTheme(brand) {
     MuiPopover: { styleOverrides: { paper: { borderRadius: 12.8, boxShadow: "0 12px 40px rgba(15, 30, 40, 0.12)" } } },
     MuiChip: { styleOverrides: { root: { borderRadius: 8.2, fontWeight: 500 }, sizeSmall: { borderRadius: 6.8 } } },
     MuiTextField: { defaultProps: { fullWidth: true } },
-    MuiFormControl: { defaultProps: { fullWidth: true } },
+    // Campos sem o "mini título" em cima: o rótulo fica dentro do campo como texto de apoio
+    // e some quando o campo tem valor (ou quando aparece o placeholder do próprio campo).
+    MuiFormControl: {
+      defaultProps: { fullWidth: true },
+      styleOverrides: {
+        root: {
+          "& > .MuiInputLabel-outlined.MuiInputLabel-shrink": { transform: "translate(14px, 16px) scale(1)", maxWidth: "calc(100% - 28px)", color: "var(--mui-palette-text-secondary)" },
+          "& > .MuiInputLabel-outlined.MuiInputLabel-sizeSmall.MuiInputLabel-shrink": { transform: "translate(14px, 9px) scale(1)" },
+          "& > .MuiInputLabel-outlined.MuiInputLabel-shrink.Mui-error": { color: "var(--mui-palette-error-main)" },
+          "&:has(.MuiInputBase-adornedStart) > .MuiInputLabel-outlined.MuiInputLabel-shrink": { transform: "translate(44px, 16px) scale(1)", maxWidth: "calc(100% - 58px)" },
+          "&:has(.MuiInputBase-adornedStart) > .MuiInputLabel-outlined.MuiInputLabel-sizeSmall.MuiInputLabel-shrink": { transform: "translate(44px, 9px) scale(1)" },
+          "& > .MuiInputLabel-outlined.MuiFormLabel-filled, & > .MuiInputLabel-outlined.Mui-filled": { opacity: 0, visibility: "hidden" },
+          "&:has(input[placeholder]:not([placeholder='']):placeholder-shown) > .MuiInputLabel-outlined.MuiInputLabel-shrink":
+            { opacity: 0, visibility: "hidden" },
+          "& .MuiOutlinedInput-notchedOutline > legend": { maxWidth: "0.01px !important", padding: "0 !important" },
+          "& input:placeholder-shown, & textarea:placeholder-shown": { textOverflow: "ellipsis" },
+        },
+      },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
         root: { borderRadius: 8.2, backgroundColor: "var(--mui-palette-background-paper)" },
