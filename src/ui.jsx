@@ -262,6 +262,37 @@ export function ThemeToggle() {
 
 /* ---------- Envio de imagem (logo e foto) ---------- */
 
+/* ---------- Aba do navegador: favicon e título (Configurações › Aparência › Navegador) ---------- */
+
+export const TAB_DEFAULT = { title: "Mokka - Sistema de Gestão", icon: "/favicon.svg?v=17" };
+
+/** Aplica o título e o favicon definidos pelo administrador (null = padrão Mokka) e guarda para a próxima abertura. */
+export function applyBrowserTab(data) {
+  const title = data?.title || TAB_DEFAULT.title;
+  if (document.title !== title) document.title = title;
+  const link = document.querySelector('link[rel="icon"]') ?? Object.assign(document.head.appendChild(document.createElement("link")), { rel: "icon" });
+  const href = data?.faviconUrl || TAB_DEFAULT.icon;
+  if (link.getAttribute("href") !== href) {
+    if (data?.faviconUrl) link.removeAttribute("type");
+    else link.setAttribute("type", "image/svg+xml");
+    link.setAttribute("href", href);
+  }
+  try {
+    localStorage.setItem("mokka-aba", JSON.stringify({ title: data?.title || null, faviconUrl: data?.faviconUrl || null }));
+  } catch {
+    /* sem armazenamento */
+  }
+}
+
+/** Lê do servidor o título e o favicon atuais e aplica. */
+export async function refreshBrowserTab() {
+  const res = await fetch("/api/auth?action=branding", { headers: { accept: "application/json" } });
+  if (!res.ok) return null;
+  const data = await res.json();
+  applyBrowserTab(data);
+  return data;
+}
+
 export async function shrink(file, max = 512) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));

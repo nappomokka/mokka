@@ -2,6 +2,16 @@ import "@fontsource-variable/figtree";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
+import { applyBrowserTab, refreshBrowserTab } from "./ui";
+
+// Título e favicon da aba: aplica o último conhecido na hora e confere com o servidor.
+try {
+  const cached = JSON.parse(localStorage.getItem("mokka-aba") || "null");
+  if (cached) applyBrowserTab(cached);
+} catch {
+  /* sem armazenamento */
+}
+refreshBrowserTab().catch(() => {});
 
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>

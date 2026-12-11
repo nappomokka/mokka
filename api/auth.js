@@ -1,5 +1,5 @@
 // Conta: cadastro, login, sessão, confirmação de e-mail e senha.
-//   GET  /api/auth?action=me | sessions | status | branding | login-logo
+//   GET  /api/auth?action=me | sessions | status | branding | login-logo | favicon
 //   POST /api/auth?action=signup | login | logout | verify | resend | forgot | reset | change-password | revoke-session | revoke-others
 import {
   clearSessionCookie,
@@ -102,16 +102,21 @@ export const { GET, POST } = route({
     // Diagnóstico da instalação (sem expor segredos): banco, e-mail e IA.
     // Público (antes do login): cores e logo da tela de login, definidos em Configurações › Aparência › Tela de login.
     if (action === "branding") {
-      const row = await one("select value, data is not null as has_logo, floor(extract(epoch from updated_at))::bigint as v from app_settings where key = 'login'").catch(() => null);
+      const { rows } = await query("select key, value, data is not null as has_data, floor(extract(epoch from updated_at))::bigint as v from app_settings where key in ('login', 'browser')").catch(() => ({ rows: [] }));
+      const row = rows.find((r) => r.key === "login");
+      const tab = rows.find((r) => r.key === "browser");
       const value = row?.value ?? {};
       return json({
         primary: value.primary ?? null,
         background: value.background ?? null,
-        logoUrl: row?.has_logo ? `/api/auth?action=login-logo&v=${row.v}` : null,
+        logoUrl: row?.has_data ? `/api/auth?action=login-logo&v=${row.v}` : null,
+        title: tab?.value?.title ?? null,
+        faviconUrl: tab?.has_data ? `/api/auth?action=favicon&v=${tab.v}` : null,
       });
     }
-    if (action === "login-logo") {
-      const row = await one("select data, mime from app_settings where key = 'login' and data is not null").catch(() => null);
+    if (action === "login-logo" || action === "favicon") {
+      const key = action === "favicon" ? "browser" : "login";
+      const row = await one("select data, mime from app_settings where key = $1 and data is not null", [key]).catch(() => null);
       if (!row) return new Response("Não encontrado", { status: 404 });
       return new Response(row.data, {
         headers: {

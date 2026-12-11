@@ -1,6 +1,6 @@
 // Empresas: criar (onboarding), dados, logo, troca da empresa ativa e resumo do início.
 //   GET  /api/companies?action=get | overview | demo-status
-//   POST /api/companies?action=update | settings | brand | login-brand | login-logo | login-logo-remove | switch | logo | remove-logo | demo-create | demo-remove
+//   POST /api/companies?action=update | settings | brand | login-brand | login-logo | login-logo-remove | browser-title | favicon | favicon-remove | switch | logo | remove-logo | demo-create | demo-remove
 import { getContext, requireUser, userCompanies } from "./_lib/auth.js";
 import { audit, one, query, tx } from "./_lib/db.js";
 import { fileUrl, HttpError, imageSize, isSquare, json, notFoundAction, readImage, readJson, requireUuid, route } from "./_lib/http.js";
@@ -114,6 +114,33 @@ export const { GET, POST } = route({
           message = "Logo da tela de login removido: volta o logo Mokka.";
         }
         await audit(db, ctx, "update", "login_branding", null, { action });
+      });
+      return json({ ok: true, message });
+    }
+
+    // Aba do navegador (vale para todo o sistema, inclusive antes de entrar): favicon e título. Só o administrador.
+    if (action === "browser-title" || action === "favicon" || action === "favicon-remove") {
+      const ctx = await getContext(request, "empresa", "write");
+      if (ctx.role !== "proprietario") throw new HttpError(403, "Só o administrador pode mudar a aba do navegador.");
+      let message;
+      await tx(async (db) => {
+        await db.query("insert into app_settings (key) values ('browser') on conflict (key) do nothing");
+        if (action === "browser-title") {
+          const body = await readJson(request);
+          const title = typeof body.title === "string" ? body.title.replace(/\s+/g, " ").trim() : "";
+          if (title.length > 70) throw new HttpError(400, "O texto da aba pode ter até 70 caracteres.");
+          await db.query("update app_settings set value = $1::jsonb, updated_at = now() where key = 'browser'", [title ? { title } : {}]);
+          message = title ? "Texto da aba salvo." : "Texto da aba restaurado.";
+        } else if (action === "favicon") {
+          const image = await readImage(request, { svg: true });
+          if (!isSquare(imageSize(image.data, image.mimeType))) throw new HttpError(400, "O favicon precisa ser quadrado (mesma largura e altura), por exemplo 512 × 512 px.");
+          await db.query("update app_settings set data = $1, mime = $2, updated_at = now() where key = 'browser'", [image.data, image.mimeType]);
+          message = "Favicon atualizado.";
+        } else {
+          await db.query("update app_settings set data = null, mime = null, updated_at = now() where key = 'browser'");
+          message = "Favicon removido: volta o do Mokka.";
+        }
+        await audit(db, ctx, "update", "browser_branding", null, { action });
       });
       return json({ ok: true, message });
     }

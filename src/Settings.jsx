@@ -58,7 +58,7 @@ import {
   SEGMENTS,
   TAX_REGIMES,
 } from "./shared";
-import { BrandSquare, ConfirmDialog, DemoFill, demoInt, demoPick, EmptyState, FieldGrid, FormSection, HexColorPicker, Loading, NoAccess, PageHeader, shrink, SubmitButton, useAction, useApi, useToast } from "./ui";
+import { applyBrowserTab, BrandSquare, ConfirmDialog, refreshBrowserTab, TAB_DEFAULT, DemoFill, demoInt, demoPick, EmptyState, FieldGrid, FormSection, HexColorPicker, Loading, NoAccess, PageHeader, shrink, SubmitButton, useAction, useApi, useToast } from "./ui";
 import { BRAND_DEFAULTS, contrastOn, isHex, mix } from "./theme";
 
 /* ================================================================== */
@@ -1521,6 +1521,179 @@ function LoginAppearance() {
   );
 }
 
+/* ---------- Aba do navegador: favicon e texto (vale para todo o sistema) ---------- */
+
+/** Converte uma imagem para PNG quadrado (máx. 256 px), formato que todo navegador aceita como favicon. */
+async function faviconPng(file) {
+  const bitmap = await createImageBitmap(file);
+  const size = Math.min(256, bitmap.width, bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const g = canvas.getContext("2d");
+  g.imageSmoothingQuality = "high";
+  g.drawImage(bitmap, 0, 0, size, size);
+  bitmap.close?.();
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Não consegui processar a imagem."))), "image/png"));
+}
+
+/** Miniatura de uma aba de navegador com o favicon e o texto escolhidos. */
+function TabPreview({ icon, title, dark }) {
+  return (
+    <Box sx={{ bgcolor: dark ? "#1f2328" : "#dfe3ea", borderRadius: "10px", pt: 1.25, px: 1.25, overflow: "hidden" }}>
+      <Box sx={{ display: "flex", alignItems: "flex-end", gap: 1.5 }}>
+        <Box sx={{ width: { xs: "100%", sm: 280 }, minWidth: 0, height: 38, px: 1.5, display: "flex", alignItems: "center", gap: 1.25, bgcolor: dark ? "#35393f" : "#ffffff", borderRadius: "9px 9px 0 0" }}>
+          <Box component="img" src={icon} alt="" sx={{ width: 16, height: 16, flexShrink: 0, objectFit: "contain" }} />
+          <Typography noWrap sx={{ fontSize: 13, color: dark ? "#e8eaed" : "#1f2328", flex: 1, minWidth: 0 }}>
+            {title}
+          </Typography>
+          <Box component="span" aria-hidden sx={{ fontSize: 15, lineHeight: 1, color: dark ? "#9aa0a6" : "#5f6368", flexShrink: 0 }}>
+            ×
+          </Box>
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+function BrowserAppearance() {
+  const toast = useToast();
+  const { data, reload } = useApi("/api/auth?action=branding");
+  const [title, setTitle] = useState(null);
+  const [pending, setPending] = useState(false);
+  const input = useRef(null);
+  if (!data) return <Loading />;
+  const text = title ?? data.title ?? "";
+  const icon = data.faviconUrl || TAB_DEFAULT.icon;
+  const shown = text.trim() || TAB_DEFAULT.title;
+
+  async function run(fn) {
+    setPending(true);
+    try {
+      const res = await fn();
+      if (res?.message) toast({ message: res.message });
+      const fresh = await refreshBrowserTab().catch(() => null);
+      if (!fresh) applyBrowserTab(null);
+      await reload();
+      return true;
+    } catch (error) {
+      toast({ message: error.message, severity: "error" });
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Stack spacing={2}>
+      <Alert severity="info">O favicon e o texto da aba aparecem para todo mundo que abre o sistema, inclusive na tela de login, por isso valem para o sistema inteiro.</Alert>
+      <FormSection title="Favicon" description="O ícone pequeno que aparece na aba do navegador e nos favoritos.">
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2.5} sx={{ alignItems: { sm: "center" } }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-end", flexShrink: 0 }}>
+            {[
+              { size: 72, bg: "#ffffff" },
+              { size: 40, bg: "#1f2328" },
+              { size: 24, bg: "#ffffff" },
+            ].map(({ size, bg }) => (
+              <Box key={size} sx={{ width: size + 24, height: size + 24, borderRadius: "10px", bgcolor: bg, border: 1, borderColor: "divider", display: "grid", placeItems: "center" }}>
+                <Box component="img" src={icon} alt={size === 72 ? "Favicon atual" : ""} sx={{ width: size, height: size, objectFit: "contain" }} />
+              </Box>
+            ))}
+          </Stack>
+          <Stack spacing={1}>
+            <Stack direction="row" spacing={1.5}>
+              <Button variant="outlined" startIcon={<FileUploadOutlined />} disabled={pending} onClick={() => input.current?.click()}>
+                {data.faviconUrl ? "Trocar favicon" : "Enviar favicon"}
+              </Button>
+              {data.faviconUrl && (
+                <Button color="inherit" disabled={pending} onClick={() => run(() => api("/api/companies?action=favicon-remove", { body: {} }))}>
+                  Remover
+                </Button>
+              )}
+            </Stack>
+            <Typography variant="body2" color="text.secondary">
+              {data.faviconUrl ? "Favicon próprio." : "Sem favicon enviado, aparece o do Mokka."}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+              Só aceita imagem quadrada. Recomendado: 512 × 512 px, SVG ou PNG com fundo transparente, até 1 MB. Desenhos simples funcionam melhor, porque o ícone aparece bem pequeno.
+            </Typography>
+          </Stack>
+        </Stack>
+        <input
+          ref={input}
+          type="file"
+          accept="image/svg+xml,image/png,image/jpeg,image/webp"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (!file) return;
+            run(async () => {
+              const svg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+              const size = await imageDimensions(file, svg);
+              if (!size || Math.abs(size.width - size.height) > Math.max(1, size.width * 0.01)) {
+                throw new Error(size ? `O favicon precisa ser quadrado. Esta imagem tem ${Math.round(size.width)} × ${Math.round(size.height)} px; use, por exemplo, 512 × 512 px.` : "Não consegui ler o tamanho da imagem. Use um SVG ou PNG quadrado.");
+              }
+              const blob = svg ? file : await faviconPng(file).catch(() => file);
+              const form = new FormData();
+              form.set("file", new File([blob], svg ? "favicon.svg" : "favicon.png", { type: svg ? "image/svg+xml" : blob.type || file.type }));
+              return api("/api/companies?action=favicon", { form });
+            });
+          }}
+        />
+      </FormSection>
+      <FormSection
+        title="Texto da aba"
+        description="O nome que aparece na aba do navegador, no histórico e nos favoritos."
+        footer={
+          <>
+            <Button
+              color="inherit"
+              disabled={pending || !data.title}
+              onClick={async () => {
+                if (await run(() => api("/api/companies?action=browser-title", { body: { title: "" } }))) setTitle(null);
+              }}
+            >
+              Restaurar padrão
+            </Button>
+            <Button
+              variant="contained"
+              disabled={pending || text.trim().length > 70}
+              onClick={async () => {
+                if (await run(() => api("/api/companies?action=browser-title", { body: { title: text } }))) setTitle(null);
+              }}
+            >
+              Salvar texto
+            </Button>
+          </>
+        }
+      >
+        <Stack spacing={2.5}>
+          <TextField
+            label="Texto da aba"
+            placeholder={TAB_DEFAULT.title}
+            value={text}
+            disabled={pending}
+            onChange={(e) => setTitle(e.target.value)}
+            error={text.trim().length > 70}
+            helperText={`${text.trim().length}/70. Vazio usa "${TAB_DEFAULT.title}".`}
+            slotProps={{ htmlInput: { maxLength: 90 } }}
+          />
+          <Box>
+            <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
+              Prévia
+            </Typography>
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 1.5 }}>
+              <TabPreview icon={icon} title={shown} />
+              <TabPreview icon={icon} title={shown} dark />
+            </Box>
+          </Box>
+        </Stack>
+      </FormSection>
+    </Stack>
+  );
+}
+
 function AppearancePage() {
   const { me } = useSession();
   const [tab, setTab] = useState("sistema");
@@ -1530,8 +1703,9 @@ function AppearancePage() {
       <Tabs value={tab} onChange={(_, v) => setTab(v)} aria-label="Aparência">
         <Tab value="sistema" label="Sistema" />
         {me.role === "proprietario" && <Tab value="login" label="Tela de login" />}
+        {me.role === "proprietario" && <Tab value="navegador" label="Navegador" />}
       </Tabs>
-      {tab === "login" && me.role === "proprietario" ? <LoginAppearance /> : <SystemAppearance />}
+      {me.role !== "proprietario" || tab === "sistema" ? <SystemAppearance /> : tab === "login" ? <LoginAppearance /> : <BrowserAppearance />}
     </Stack>
   );
 }
