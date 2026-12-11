@@ -1,6 +1,6 @@
 // Empresas: criar (onboarding), dados, logo, troca da empresa ativa e resumo do início.
 //   GET  /api/companies?action=get | overview | demo-status
-//   POST /api/companies?action=update | settings | brand | switch | logo | remove-logo | demo-create | demo-remove
+//   POST /api/companies?action=update | settings | brand | login-brand | login-logo | login-logo-remove | switch | logo | remove-logo | demo-create | demo-remove
 import { getContext, requireUser, userCompanies } from "./_lib/auth.js";
 import { audit, one, query, tx } from "./_lib/db.js";
 import { fileUrl, HttpError, imageSize, isSquare, json, notFoundAction, readImage, readJson, requireUuid, route } from "./_lib/http.js";
@@ -88,6 +88,36 @@ export const { GET, POST } = route({
   },
 
   async POST(request, { action }) {
+    // Tela de login (vale para todo o sistema, antes de entrar): cores e logo. Só o administrador.
+    if (action === "login-brand" || action === "login-logo" || action === "login-logo-remove") {
+      const ctx = await getContext(request, "empresa", "write");
+      if (ctx.role !== "proprietario") throw new HttpError(403, "Só o administrador pode mudar a tela de login.");
+      let message;
+      await tx(async (db) => {
+        await db.query("insert into app_settings (key) values ('login') on conflict (key) do nothing");
+        if (action === "login-brand") {
+          const body = await readJson(request);
+          const hex = (v, label) => {
+            if (v === null || v === undefined || v === "") return null;
+            if (typeof v !== "string" || !/^#[0-9a-f]{6}$/i.test(v)) throw new HttpError(400, `${label}: use uma cor no formato #RRGGBB.`);
+            return v.toLowerCase();
+          };
+          const value = Object.fromEntries(Object.entries({ primary: hex(body.primary, "Cor principal"), background: hex(body.background, "Cor de fundo") }).filter(([, v]) => v));
+          await db.query("update app_settings set value = $1::jsonb, updated_at = now() where key = 'login'", [value]);
+          message = Object.keys(value).length ? "Cores da tela de login salvas." : "Cores da tela de login restauradas.";
+        } else if (action === "login-logo") {
+          const image = await readImage(request, { svg: true });
+          await db.query("update app_settings set data = $1, mime = $2, updated_at = now() where key = 'login'", [image.data, image.mimeType]);
+          message = "Logo da tela de login atualizado.";
+        } else {
+          await db.query("update app_settings set data = null, mime = null, updated_at = now() where key = 'login'");
+          message = "Logo da tela de login removido: volta o logo Mokka.";
+        }
+        await audit(db, ctx, "update", "login_branding", null, { action });
+      });
+      return json({ ok: true, message });
+    }
+
     if (action === "brand") {
       // Cores da marca (Configurações › Aparência). null volta para o padrão Mokka.
       const ctx = await getContext(request, "empresa", "write");

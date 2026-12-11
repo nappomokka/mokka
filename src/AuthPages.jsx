@@ -20,6 +20,8 @@ import { api } from "./api";
 import { signOut, useSession } from "./App";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "./shared";
 import { Loading, SetupNotice } from "./ui";
+import { contrastOn, isHex, mix } from "./theme";
+import { useColorScheme } from "@mui/material/styles";
 
 /** Logo Mokka (máscara do SVG: azul no tema claro, creme no escuro). height em px ou objeto responsivo. */
 export function BrandMark({ height = 28 }) {
@@ -48,12 +50,75 @@ export function BrandMark({ height = 28 }) {
 /** Só aceita caminhos internos como destino depois do login. */
 const safeNext = (value, fallback = "/inicio") => (value && value.startsWith("/") && !value.startsWith("//") ? value : fallback);
 
+const LOGIN_BRAND_KEY = "mokka-login-marca";
+
+/** Cores e logo da tela de login (Configurações › Aparência › Tela de login). Guarda a última versão para não piscar. */
+export function useLoginBrand() {
+  const [brand, setBrand] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(LOGIN_BRAND_KEY) || "null");
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    let active = true;
+    api("/api/auth?action=branding")
+      .then((b) => {
+        if (!active) return;
+        setBrand(b);
+        try {
+          localStorage.setItem(LOGIN_BRAND_KEY, JSON.stringify(b));
+        } catch {
+          /* sem armazenamento */
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+  return brand;
+}
+
+const channel = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
+
+/** Variáveis de cor do MUI trocadas só dentro da tela de login (tema claro). */
+export function loginColorVars(primary) {
+  if (!isHex(primary)) return {};
+  const light = mix(primary, "#ffffff", 0.16);
+  const dark = mix(primary, "#000000", 0.3);
+  const text = contrastOn(primary);
+  return {
+    "--mui-palette-primary-main": primary,
+    "--mui-palette-primary-light": light,
+    "--mui-palette-primary-dark": dark,
+    "--mui-palette-primary-contrastText": text,
+    "--mui-palette-primary-mainChannel": channel(primary),
+    "--mui-palette-primary-lightChannel": channel(light),
+    "--mui-palette-primary-darkChannel": channel(dark),
+    "--mui-palette-primary-contrastTextChannel": channel(text),
+  };
+}
+
 function AuthLayout({ children }) {
+  const brand = useLoginBrand();
+  const { mode, systemMode } = useColorScheme();
+  const light = (mode === "system" ? systemMode : mode) !== "dark";
+  const bg = light && isHex(brand?.background) ? brand.background : null;
+  const textOnBg = bg && contrastOn(bg) === "#ffffff" ? { color: "#ffffff" } : {};
   return (
-    <Box sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column", px: { xs: 2.5, sm: 6 }, py: { xs: 4, sm: 6 } }}>
+    <Box
+      style={light ? loginColorVars(brand?.primary) : undefined}
+      sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column", px: { xs: 2.5, sm: 6 }, py: { xs: 4, sm: 6 }, ...(bg ? { bgcolor: bg } : {}), ...textOnBg }}
+    >
       <Box sx={{ my: "auto", width: "100%", maxWidth: 440, mx: "auto" }}>
         <Box sx={{ display: "flex", justifyContent: "center", mb: { xs: 5, sm: 6 } }}>
-          <BrandMark height={{ xs: 44, sm: 56 }} />
+          {brand?.logoUrl ? (
+            <Box component="img" src={brand.logoUrl} alt="Logo" sx={{ display: "block", maxWidth: "100%", maxHeight: { xs: 64, sm: 88 }, objectFit: "contain" }} />
+          ) : (
+            <BrandMark height={{ xs: 44, sm: 56 }} />
+          )}
         </Box>
         <SetupNotice />
         {children}

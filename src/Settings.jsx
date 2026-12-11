@@ -37,6 +37,7 @@ import { Fragment, useRef, useState } from "react";
 import { Link, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { api } from "./api";
 import { useSession, useSetBrand } from "./App";
+import { loginColorVars } from "./AuthPages";
 import {
   BR_STATES,
   can,
@@ -1249,7 +1250,7 @@ function BrandPreview({ primary, background, logoUrl }) {
 /** Cor principal como texto sobre branco; se for clara demais, escurece para continuar legível. */
 const luminanceText = (hex) => (contrastOn(hex) === "#ffffff" ? hex : mix(hex, "#000000", 0.45));
 
-function AppearancePage() {
+function SystemAppearance() {
   const { me, refresh } = useSession();
   const setBrand = useSetBrand();
   const toast = useToast();
@@ -1334,6 +1335,203 @@ function AppearancePage() {
           </Box>
         </Box>
       </FormSection>
+    </Stack>
+  );
+}
+
+/* ---------- Aparência da tela de login (vale para todo o sistema, antes de entrar) ---------- */
+
+const LOGIN_DEFAULTS = { primary: BRAND_DEFAULTS.primary, background: BRAND_DEFAULTS.background };
+
+/** Logo da tela de login: livre (horizontal recomendado), SVG, PNG, JPG ou WEBP. */
+function LoginLogoUpload({ src, background, onDone }) {
+  const input = useRef(null);
+  const [pending, setPending] = useState(false);
+  const toast = useToast();
+  async function run(fn) {
+    setPending(true);
+    try {
+      const res = await fn();
+      if (res?.message) toast({ message: res.message });
+      onDone?.();
+    } catch (error) {
+      toast({ message: error.message, severity: "error" });
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <Stack direction={{ xs: "column", sm: "row" }} spacing={2.5} sx={{ alignItems: { sm: "center" } }}>
+      <Box sx={{ width: { xs: "100%", sm: 320 }, height: 140, borderRadius: "13px", bgcolor: background, border: 1, borderColor: "divider", display: "grid", placeItems: "center", p: 3, flexShrink: 0 }}>
+        {src ? (
+          <Box component="img" src={src} alt="Logo da tela de login" sx={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
+        ) : (
+          <Box sx={{ width: 220, maxWidth: "100%", aspectRatio: "1047 / 190", bgcolor: LOGIN_DEFAULTS.primary, maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }} />
+        )}
+      </Box>
+      <Stack spacing={1}>
+        <Stack direction="row" spacing={1.5}>
+          <Button variant="outlined" startIcon={<FileUploadOutlined />} disabled={pending} onClick={() => input.current?.click()}>
+            {src ? "Trocar logo" : "Enviar logo"}
+          </Button>
+          {src && (
+            <Button color="inherit" disabled={pending} onClick={() => run(() => api("/api/companies?action=login-logo-remove", { body: {} }))}>
+              Remover
+            </Button>
+          )}
+        </Stack>
+        <Typography variant="body2" color="text.secondary">
+          {src ? "Logo da tela de login." : "Sem logo enviado, a tela de login mostra o logo Mokka."}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+          Recomendado: horizontal, 800 × 200 px, SVG ou PNG com fundo transparente, até 1 MB. Aparece centralizado acima dos campos de login.
+        </Typography>
+      </Stack>
+      <input
+        ref={input}
+        type="file"
+        accept="image/svg+xml,image/png,image/jpeg,image/webp"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          run(async () => {
+            const svg = file.type === "image/svg+xml" || /\.svg$/i.test(file.name);
+            const blob = svg ? file : await shrink(file, 1200).catch(() => file);
+            const form = new FormData();
+            form.set("file", new File([blob], svg ? "logo-login.svg" : "logo-login.webp", { type: svg ? "image/svg+xml" : blob.type || file.type }));
+            return api("/api/companies?action=login-logo", { form });
+          });
+        }}
+      />
+    </Stack>
+  );
+}
+
+/** Miniatura da tela de login com as cores e o logo escolhidos. */
+function LoginPreview({ primary, background, logoUrl }) {
+  const onBg = contrastOn(background);
+  return (
+    <Box style={loginColorVars(primary)} sx={{ borderRadius: "13px", bgcolor: background, border: 1, borderColor: "divider", px: 3, py: 4, display: "grid", placeItems: "center" }}>
+      <Box sx={{ width: "100%", maxWidth: 300 }}>
+        <Box sx={{ display: "flex", justifyContent: "center", mb: 3 }}>
+          {logoUrl ? (
+            <Box component="img" src={logoUrl} alt="" sx={{ maxWidth: "100%", maxHeight: 52, objectFit: "contain" }} />
+          ) : (
+            <Box sx={{ width: 170, aspectRatio: "1047 / 190", bgcolor: primary, maskImage: "url(/logo.svg)", WebkitMaskImage: "url(/logo.svg)", maskSize: "contain", WebkitMaskSize: "contain", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" }} />
+          )}
+        </Box>
+        {["E-mail", "Senha"].map((t) => (
+          <Box key={t} sx={{ height: 40, borderRadius: "8px", border: 1, borderColor: "rgba(17,26,28,.18)", bgcolor: "#ffffff", mb: 1.5, px: 1.5, display: "flex", alignItems: "center", color: "#5f6b73", fontSize: 13 }}>
+            {t}
+          </Box>
+        ))}
+        <Box sx={{ height: 40, borderRadius: "9px", bgcolor: primary, color: contrastOn(primary), display: "grid", placeItems: "center", fontSize: 14, fontWeight: 500, mt: 2 }}>Entrar</Box>
+        <Typography sx={{ fontSize: 12, textAlign: "center", mt: 1.5, color: onBg === "#ffffff" ? "#ffffff" : "#5f6b73" }}>Novos acessos são feitos por convite do responsável.</Typography>
+      </Box>
+    </Box>
+  );
+}
+
+function LoginAppearance() {
+  const toast = useToast();
+  const { data, reload } = useApi("/api/auth?action=branding");
+  const [primary, setPrimary] = useState(null);
+  const [background, setBackground] = useState(null);
+  const [pending, setPending] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+  if (!data) return <Loading />;
+  const p = primary ?? data.primary ?? LOGIN_DEFAULTS.primary;
+  const bg = background ?? data.background ?? LOGIN_DEFAULTS.background;
+  const remember = () => {
+    try {
+      localStorage.removeItem("mokka-login-marca");
+    } catch {
+      /* sem armazenamento */
+    }
+  };
+
+  async function save(body) {
+    setPending(true);
+    try {
+      const res = await api("/api/companies?action=login-brand", { body });
+      toast({ message: res.message });
+      remember();
+      await reload();
+      return true;
+    } catch (error) {
+      toast({ message: error.message, severity: "error" });
+      return false;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Stack spacing={2}>
+      <Alert severity="info">A tela de login aparece antes de qualquer pessoa entrar, por isso estas cores e este logo valem para todo o sistema, não só para esta empresa.</Alert>
+      <FormSection title="Logo da tela de login" description="Fica centralizado acima dos campos de e-mail e senha.">
+        <LoginLogoUpload
+          src={data.logoUrl}
+          background={bg}
+          onDone={() => {
+            remember();
+            reload();
+          }}
+        />
+      </FormSection>
+      <FormSection
+        title="Cores da tela de login"
+        description="Só a tela de login muda. Dentro do sistema valem as cores da aba Sistema."
+        footer={
+          <>
+            <Button
+              color="inherit"
+              disabled={pending}
+              onClick={async () => {
+                if (!(await save({}))) return;
+                setPrimary(null);
+                setBackground(null);
+                setResetKey((k) => k + 1);
+              }}
+            >
+              Restaurar cores do Mokka
+            </Button>
+            <Button variant="contained" disabled={pending} onClick={() => save({ primary: p, background: bg })}>
+              Salvar cores
+            </Button>
+          </>
+        }
+      >
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1fr) minmax(0, 0.9fr)" }, gap: { xs: 3, lg: 4 } }}>
+          <Stack spacing={3.5} key={resetKey}>
+            <ColorField label="Cor principal" description="Botão Entrar, links e campos selecionados." value={p} onChange={(v) => setPrimary(v || LOGIN_DEFAULTS.primary)} presets={PRIMARY_PRESETS} />
+            <ColorField label="Cor de fundo" description="Fundo da tela de login (no tema claro)." value={bg} onChange={(v) => setBackground(v || LOGIN_DEFAULTS.background)} presets={BACKGROUND_PRESETS} />
+          </Stack>
+          <Box>
+            <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
+              Prévia
+            </Typography>
+            <LoginPreview primary={p} background={bg} logoUrl={data.logoUrl} />
+          </Box>
+        </Box>
+      </FormSection>
+    </Stack>
+  );
+}
+
+function AppearancePage() {
+  const { me } = useSession();
+  const [tab, setTab] = useState("sistema");
+  if (!can(me.role, "empresa", "write")) return <NoAccess />;
+  return (
+    <Stack spacing={2}>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} aria-label="Aparência">
+        <Tab value="sistema" label="Sistema" />
+        {me.role === "proprietario" && <Tab value="login" label="Tela de login" />}
+      </Tabs>
+      {tab === "login" && me.role === "proprietario" ? <LoginAppearance /> : <SystemAppearance />}
     </Stack>
   );
 }

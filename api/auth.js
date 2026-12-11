@@ -1,5 +1,5 @@
 // Conta: cadastro, login, sessão, confirmação de e-mail e senha.
-//   GET  /api/auth?action=me | sessions
+//   GET  /api/auth?action=me | sessions | status | branding | login-logo
 //   POST /api/auth?action=signup | login | logout | verify | resend | forgot | reset | change-password | revoke-session | revoke-others
 import {
   clearSessionCookie,
@@ -100,6 +100,28 @@ export const { GET, POST } = route({
   async GET(request, { action }) {
     if (action === "me") return me(request);
     // Diagnóstico da instalação (sem expor segredos): banco, e-mail e IA.
+    // Público (antes do login): cores e logo da tela de login, definidos em Configurações › Aparência › Tela de login.
+    if (action === "branding") {
+      const row = await one("select value, data is not null as has_logo, floor(extract(epoch from updated_at))::bigint as v from app_settings where key = 'login'").catch(() => null);
+      const value = row?.value ?? {};
+      return json({
+        primary: value.primary ?? null,
+        background: value.background ?? null,
+        logoUrl: row?.has_logo ? `/api/auth?action=login-logo&v=${row.v}` : null,
+      });
+    }
+    if (action === "login-logo") {
+      const row = await one("select data, mime from app_settings where key = 'login' and data is not null").catch(() => null);
+      if (!row) return new Response("Não encontrado", { status: 404 });
+      return new Response(row.data, {
+        headers: {
+          "Content-Type": row.mime,
+          "Cache-Control": "public, max-age=86400",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+        },
+      });
+    }
     if (action === "status") {
       const email = isEmailConfigured();
       const ai = Boolean(process.env.ANTHROPIC_API_KEY);

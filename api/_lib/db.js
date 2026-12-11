@@ -49,7 +49,7 @@ export class DbNotConfigured extends Error {
 }
 
 // Versão do esquema. Ao mudar o SQL abaixo, some 1 e escreva a alteração em MIGRATIONS.
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 const SCHEMA = `
 create table if not exists users (
@@ -661,6 +661,16 @@ alter table users add column if not exists blocked_at timestamptz;
   5: `
 alter table supplier_catalogs alter column supplier_id drop not null;
 alter table supplier_catalogs add column if not exists supplier_name text;
+`,
+  // Ajustes gerais do sistema (antes do login): cores e logo da tela de login.
+  6: `
+create table if not exists app_settings (
+  key text primary key,
+  value jsonb not null default '{}'::jsonb,
+  data bytea,
+  mime text,
+  updated_at timestamptz not null default now()
+);
 `,
 };
 
